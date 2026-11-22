@@ -90,7 +90,8 @@ function CreditDialog({ customer, onClose, onSaved }) {
 export default function CustomerDetail() {
   const { id } = useParams();
   const { canRead, canWrite, user, isManagement } = useAuth();
-  const [editing, setEditing] = useState(false);
+  /* `?edit=1` opens the form at once — Set the road from the sampling queue's By road view [SampleRoads]. */
+  const [editing, setEditing] = useState(() => new URLSearchParams(window.location.search).get('edit') === '1');
   const [crediting, setCrediting] = useState(false);
   const [siteError, setSiteError] = useState(null);
   /*
@@ -528,7 +529,7 @@ export default function CustomerDetail() {
         </div>
       </div>
 
-      <Modal open={editing} title={`Edit ${customer.name}`} size="lg" onClose={() => setEditing(false)}>
+      <Modal open={editing && mayWrite} title={`Edit ${customer.name}`} size="lg" onClose={() => setEditing(false)}>
         <CustomerForm customer={customer} onClose={() => setEditing(false)} onSaved={reload} />
       </Modal>
       {crediting && <CreditDialog customer={customer} onClose={() => setCrediting(false)} onSaved={reload} />}

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import SampleRoads from './SampleRoads.jsx';
 import { QuickVisitButton } from './TaskVisits.jsx';
 import NeedsVisitButton from './FieldVisitButton.jsx';
 import { Link } from 'react-router-dom';
@@ -447,6 +448,14 @@ export default function SamplingWorkQueue() {
 
   /* One buyer's samples [CustomerFilter]. */
   const [customer, setCustomer] = useState('');
+  /* List, or By road: the samples still to go out grouped by the buyer's delivery road [SampleRoads]. */
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem('sampling-queue-view') === 'roads' ? 'roads' : 'list'; } catch { return 'list'; }
+  });
+  const pickView = (next) => {
+    setView(next);
+    try { localStorage.setItem('sampling-queue-view', next); } catch { /* the choice just isn't remembered */ }
+  };
   const shown = useMemo(() => {
     const test = filterFor(chip);
     const term = search.trim().toLowerCase();
@@ -524,7 +533,20 @@ export default function SamplingWorkQueue() {
             </button>
           );
         })}
-        <CustomerFilter rows={rows} nameOf={sampleBuyer} value={customer} onChange={setCustomer} className="ml-auto" />
+        <div className="ml-auto inline-flex rounded-lg border border-line/[0.1] p-0.5" role="group" aria-label="View">
+          {[['list', 'List'], ['roads', 'By road']].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => pickView(key)}
+              className={`rounded-md px-3 py-1 text-xs font-semibold transition ${view === key ? 'bg-flame-500/15 text-flame-400' : 'text-steel-400 hover:text-steel-200'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <CustomerFilter rows={rows} nameOf={sampleBuyer} value={customer} onChange={setCustomer} />
         <input aria-label="Search buyer, model or request"
           type="search"
           className="input w-full sm:w-64"
@@ -536,7 +558,9 @@ export default function SamplingWorkQueue() {
 
       {problem && <p className="rounded-lg bg-danger-500/10 px-3 py-2 text-sm text-danger-400">{problem}</p>}
 
-      {shown.length ? (
+      {view === 'roads' ? (
+        <SampleRoads rows={shown} statuses={statuses} onHand={setHanding} />
+      ) : shown.length ? (
         <>
           {/* Wide screens: the table, as designed. */}
           <div className="card hidden overflow-x-auto lg:block">
