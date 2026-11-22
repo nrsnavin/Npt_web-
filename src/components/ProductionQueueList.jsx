@@ -14,6 +14,7 @@ import { TaskPdfChips, useTaskPdfs } from './TaskPdfs.jsx';
 import CustomerFilter, { QueuePlace, byCustomer } from './CustomerFilter.jsx';
 import CustomerName from './CustomerName.jsx';
 import { TaskShotThumb } from './Screenshots.jsx';
+import { ReadyAllBar, ReadyTick, useReadyAll } from './ReadyAll.jsx';
 
 /**
  * The production queue, read at a glance [server: productionQueue.controller]: one line per
@@ -215,6 +216,8 @@ export default function ProductionQueueList({ compact = false, onRows }) {
         .filter(Boolean).some((text) => String(text).toLowerCase().includes(term));
     });
   }, [rows, band, risk, search, stage, customer]);
+  /* The ticks and Ready for all [ReadyAll]: the list reloads after. */
+  const ready = useReadyAll(shown, async () => { await load(); });
 
   if (error && !rows) return <ErrorState error={error} onRetry={load} />;
   if (!rows) return <TableSkeleton rows={6} columns={4} />;
@@ -289,6 +292,9 @@ export default function ProductionQueueList({ compact = false, onRows }) {
         </div>
       )}
 
+      {/* Tick the jobs that are done and press Ready for all [ReadyAll]. */}
+      <ReadyAllBar ready={ready} count={shown.length} />
+
       {shown.length === 0 ? (
         <div className="card px-6 py-10 text-center">
           <p className="text-base font-semibold text-steel-200">
@@ -307,8 +313,9 @@ export default function ProductionQueueList({ compact = false, onRows }) {
             return (
               <li key={row.task._id} className={`card border-l-4 ${inDanger(row.delivery) ? DELIVERY_TONE[row.delivery.level].left : riskTone ? riskTone.edge : tone.edge} p-3 sm:p-4`}>
                 <div className="grid gap-3 md:grid-cols-[8.5rem_minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center">
-                  {/* When it is due. */}
+                  {/* When it is due — and the tick for Ready for all. */}
                   <div className="flex items-center gap-2 md:block">
+                    <ReadyTick id={row.task._id} ready={ready} />
                     <p className={`text-base font-bold tabular-nums ${row.band === 'late' ? 'text-danger-400' : 'text-steel-50'}`}>{row.edd ? formatDate(row.edd.date) : 'No EDD'}</p>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone.chip}`}>{row.edd ? dueWords(row.edd.date) : 'give the date'}</span>
                   </div>

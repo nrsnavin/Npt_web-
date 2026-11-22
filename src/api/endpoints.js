@@ -68,6 +68,8 @@ export const workspace = {
   },
   todos: {
     list: (params) => api.get('/workspace/todos', { params }).then((response) => response.data),
+    /** Ready for all: the ticked Production / Printing / Assembly jobs move on in one press. */
+    readyAll: (tasks) => api.post('/workspace/todos/ready-all', { tasks }).then(unwrap),
     reminders: () => api.get('/workspace/todos/reminders').then(unwrap),
     /** Tasks raised for my departments since a moment — the app's own poll between pushes [components/LiveAlerts.jsx]. */
     fresh: (since) => api.get('/workspace/todos/fresh', { params: { since } }).then((response) => response.data),

@@ -19,8 +19,9 @@ import {
  * Opens on the department that was clicked — the Workflow / Department list switches to any
  * other — with that department's own form, filled from the enquiry: the models with their mould,
  * material, hook, clip and print; the buyer's contact; the order's quantity and terms. Every
- * answer stays editable. Below the form, what every task takes: a priority, a required date (the
- * task's due date), an optional PDF of 1 MB at most and the instruction.
+ * answer stays editable. Below the form, what every task takes: a priority, an optional PDF of 1 MB
+ * at most and the instruction. No required date is asked [the plant's call] — Production's EDD is
+ * the one date a task must carry, asked on its own form.
  *
  * Opened from another department's task (`fromTask` — Dispatch's "Ask Production"), it asks
  * that one department only, says what is needed, and the asking task records it.
@@ -142,7 +143,6 @@ export default function DepartmentTaskDialog({ enquiry, catalogue, kind: startKi
   const [answers, setAnswers] = useState({});
   const [note, setNote] = useState('');
   const [priority, setPriority] = useState('normal');
-  const [requiredDate, setRequiredDate] = useState('');
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -223,7 +223,6 @@ export default function DepartmentTaskDialog({ enquiry, catalogue, kind: startKi
       startedFor.current = button.key;
       setStarted(fresh);
       setAnswers(fresh);
-      setRequiredDate(button.key === 'invoice_dispatch' ? todayInIndia() : '');
       return;
     }
     const blank = (value) => value == null || value === '' || (Array.isArray(value) && !value.some((row) => Object.values(row || {}).some((cell) => String(cell ?? '').trim())));
@@ -273,7 +272,6 @@ export default function DepartmentTaskDialog({ enquiry, catalogue, kind: startKi
         kind, note, brief: briefToSend(button, answers),
         ...(changes.length && updateEnquiry ? { updateEnquiry: true } : {}),
         ...(form.priority ? { priority } : {}),
-        ...(requiredDate ? { requiredDate } : {}),
         /* Sent when given here or changed from the enquiry's — it becomes the enquiry's (or the job's) EDD. */
         ...(asksEdd && edd && edd !== (prefill?.edd || '') ? { edd } : {}),
         ...(asksEdd && edd && team ? { edd } : {}),
@@ -456,11 +454,6 @@ export default function DepartmentTaskDialog({ enquiry, catalogue, kind: startKi
               <select className="input" value={priority} onChange={(event) => setPriority(event.target.value)}>
                 {PRIORITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
-            </Field>
-          )}
-          {form.requiredDate && (
-            <Field label="Required date" hint="The task is due by the end of this day">
-              <input type="date" className="input" min={todayInIndia()} value={requiredDate} onChange={(event) => setRequiredDate(event.target.value)} />
             </Field>
           )}
           <Field label={form.note?.label || 'Additional instruction / Question'} required={noteNeeded(button, answers) || Boolean(fromTask)} className="sm:col-span-2">
