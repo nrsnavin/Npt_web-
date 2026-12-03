@@ -79,7 +79,7 @@ test('the layout: the bar, account bar with name · role and initials, no sideba
 test('Admin and marketing open on the overview; every other department on its desk', () => {
   const dashboard = read('pages/DepartmentDashboard.jsx');
   /* Admin as the server means it — the role or the Management department [AuthContext isManagement]. */
-  assert.match(dashboard, /if \(key === 'mine' && \(isManagement \|\| departments\.includes\('marketing'\)\)\) return <OverviewDashboard \/>;/);
+  assert.match(dashboard, /const page = key === 'mine' && \(isManagement \|\| departments\.includes\('marketing'\)\) \? <OverviewDashboard \/> : <DepartmentDesk \/>;/);
   assert.match(read('context/AuthContext.jsx'), /isManagement: user\?\.role === 'admin' \|\| \(user\?\.departments \|\| \[user\?\.department\]\)\.includes\('management'\)/);
   assert.match(read('pages/OverviewDashboard.jsx'), /isManagement: isAdmin/);
   const page = read('pages/OverviewDashboard.jsx');
