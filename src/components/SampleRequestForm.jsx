@@ -86,7 +86,6 @@ export default function SampleRequestForm({ sample, onClose, onSaved }) {
           sizeMm: sample.sizeMm ?? '',
           quantity: sample.quantity ?? 5,
           purpose: sample.purpose || 'existing_model',
-          requiredDate: sample.requiredDate ? sample.requiredDate.slice(0, 10) : '',
           remarks: sample.remarks || '',
         }
       : { quantity: 5, purpose: 'existing_model', handover: 'dispatch' },
@@ -163,7 +162,7 @@ export default function SampleRequestForm({ sample, onClose, onSaved }) {
          unlike the order quantity an enquiry used to be asked for. */
       quantity: numeric(values.quantity),
       purpose: values.purpose,
-      requiredDate: text(values.requiredDate),
+      /* No due date is asked [the plant's call]: the bench's due day is set by the app, as before when left empty. */
       remarks: text(values.remarks),
       /* How it reaches the buyer is decided when it is raised [server: Sample `handover`]. */
       ...(editing ? {} : { handover: values.handover || 'dispatch' }),
@@ -221,9 +220,6 @@ export default function SampleRequestForm({ sample, onClose, onSaved }) {
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
-        </Field>
-        <Field label="Required by" className="sm:col-span-2" hint="Today if left empty — re-date it if the bench needs longer">
-          <input type="date" className="input" {...register('requiredDate')} />
         </Field>
         {!editing && (
           <Field label="How it reaches the buyer" className="sm:col-span-2">

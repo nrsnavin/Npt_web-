@@ -39,11 +39,31 @@ test('the enquiry panel and every list row use the same dropdown', () => {
 
 test('a status that belongs to a department asks to raise its task; open already, it says so', () => {
   const select = read('components/MarketingStatusSelect.jsx');
-  assert.match(select, /if \(reply\?\.meta\?\.suggest\) setOffer\(\{ \.\.\.reply\.meta\.suggest, status: next \}\);/);
+  assert.match(select, /if \(reply\?\.meta\?\.suggest \|\| later\.length\) setOffer\(\{ \.\.\.\(reply\.meta\.suggest \|\| \{\}\), later, status: next \}\);/);
   assert.match(select, /`Raise a task for \$\{offer\.departmentLabel\}\?`/);
   assert.match(select, /Only change the status/);
   assert.match(select, /Open it/);
   assert.match(select, /<DepartmentTaskDialog\s+enquiry=\{enquiry\}\s+catalogue=\{catalogue\}\s+kind=\{offer\.kind\}/);
   assert.match(select, /<CloseEnquiryDialog enquiry=\{enquiry\}/);
   assert.match(read('components/CloseEnquiry.jsx'), /export function CloseEnquiryDialog/);
+});
+
+test('moved back by Admin: the later open tasks are listed, ticked, to close with a reason or leave', () => {
+  const select = read('components/MarketingStatusSelect.jsx');
+  assert.match(select, /const later = reply\?\.meta\?\.later \|\| \[\];/);
+  assert.match(select, /Moved back — these later tasks are still open/);
+  assert.match(select, /workspace\.todos\.adminClose\(\{ id: task\._id, reason \}\)/);
+  assert.match(select, /Leave them open/);
+  assert.match(select, /Close ticked tasks/);
+});
+
+test('the customer form has a Purchase contact, saved as a contact marked Purchase', () => {
+  const form = read('pages/Customers.jsx');
+  assert.match(form, /name="purchaseContact"\s+title="Purchase contact"/);
+  assert.match(form, /designation: 'Purchase'/);
+  assert.match(form, /purchaseContact: purchaseContactDefaults\(customer\)/);
+});
+
+test('the sample form asks no Required by', () => {
+  assert.doesNotMatch(read('components/SampleRequestForm.jsx'), /Required by|register\('requiredDate'\)/);
 });
