@@ -1094,6 +1094,10 @@ export const quotations = {
    * life of the tab.
    */
   pdf: (id) => api.get(`/quotations/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data),
+  /** The same quote as an Excel sheet, laid out as the plant's 26-27 Quote tab, with the model photos. */
+  xlsx: (id) => api.get(`/quotations/${id}/xlsx`, { responseType: 'blob' }).then((r) => r.data),
+  /** The costing register as Excel — one row per model quoted in the dates, with its costing. Admin and Quotation only. */
+  register: (params) => api.get('/quotations/register.xlsx', { params, responseType: 'blob' }).then((r) => r.data),
   /** Where this year's and next year's quote sequences stand. */
   numbering: () => api.get('/quotations/numbering').then(unwrap),
   /** Where a sequence carries on from — administrators only, and never onto a number in use. */

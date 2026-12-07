@@ -17,6 +17,6 @@ test('Close the quotation task is ticked by default and goes with every send, me
   assert.match(form, /checked=\{closeTask\} onChange=\{\(event\) => setCloseTask\(event\.target\.checked\)\}/);
   assert.match(form, /Close the quotation task/);
   assert.match(form, /Untick to keep it open as Quote Sent/);
-  assert.match(form, /quotationsApi\.deliver\(\{ id: quotation\._id, \.\.\.channels, closeTask \}\)/, 'one send path, so the hand-over button carries it too');
+  assert.match(form, /quotationsApi\.deliver\(\{ id: quotation\._id, \.\.\.channels, closeTask(, excel)? \}\)/, 'one send path, so the hand-over button carries it too');
   assert.match(form, /onClick=\{\(\) => send\(\{\}\)\}/, 'Mark sent without a message goes through the same send');
 });
