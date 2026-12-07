@@ -26,16 +26,6 @@ const FREIGHT = [
 
 /** The trading master, for a trade hanger's picker. */
 
-/** A small label over a control — the form's own, tighter than `Field`, so it fits one window. */
-function Box({ label, className = '', children }) {
-  return (
-    <label className={`block min-w-0 ${className}`}>
-      <span className="mb-1 block text-xs font-semibold text-steel-300">{label}</span>
-      {children}
-    </label>
-  );
-}
-
 /** One figure of the cost build-up. */
 function Tile({ label, value, strong = false, tone }) {
   return (
@@ -120,25 +110,36 @@ function PreviousPrice({ mould, material, hook, clip }) {
 const rateOf = (seesCost, value) => (seesCost && value != null ? ` — ${rupees(value)}` : '');
 
 /**
- * A part that is in the price only when ticked: hook, clips, packing, misc. The tick says the piece
- * has it; unticked, its cost is left out of the price whatever the mould is set up with.
+ * A cost tile a person may type over, for the trade panel under a row. Blank shows the register's
+ * figure in grey and uses it; a typed figure wins and is saved.
  */
-function Tick({ label, checked, onChange, children }) {
+function EditTile({ label, value, placeholder, onChange, step = '0.01', strong = false }) {
   return (
-    <div className={`min-w-0 rounded-lg border px-2 py-1.5 ${checked ? 'border-accent/40 bg-accent/[0.04]' : 'border-line/[0.1]'}`}>
-      <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-steel-200">
-        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-        {label}
-        {!checked && <span className="font-normal text-steel-500">· not in price</span>}
-      </label>
-      {checked && children && <div className="mt-1">{children}</div>}
-    </div>
+    <label className={`block min-w-0 rounded-lg border px-2 py-1 ${strong ? 'border-accent/40 bg-accent/[0.06]' : 'border-line/[0.1] bg-line/[0.02]'}`}>
+      <span className="block truncate text-xs text-steel-400">{label}</span>
+      <input
+        type="number"
+        min="0"
+        step={step}
+        className="w-full bg-transparent py-0.5 text-sm font-semibold tabular-nums text-steel-100 outline-none placeholder:font-normal placeholder:text-steel-400"
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={label}
+      />
+    </label>
   );
 }
 
-function PartSelectPlain({ label, value, onChange, rows, fromMould, seesCost }) {
+/**
+ * A part cell — hook or clips — as one dropdown, the way the plant's sheet picks them: "Not in
+ * price" leaves it out of the cost whatever the mould says; any other choice puts it in.
+ */
+const OFF = '__off';
+function PartCell({ label, on, value, onPick, rows, fromMould, seesCost, disabled }) {
   return (
-    <select className="input h-9" value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
+    <select className="xl-cell" value={on ? value : OFF} disabled={disabled} onChange={(event) => onPick(event.target.value)} aria-label={label}>
+      <option value={OFF}>Not in price</option>
       <option value={AS_MOULD}>{`As the mould${seesCost && fromMould != null ? ` (${rupees(fromMould)})` : ''}`}</option>
       {rows.map((row) => (
         <option key={row._id} value={row._id}>{`${row.name}${row.colour ? ` · ${row.colour}` : ''}${rateOf(seesCost, row.ratePerPiece)}`}</option>
@@ -148,33 +149,83 @@ function PartSelectPlain({ label, value, onChange, rows, fromMould, seesCost }) 
 }
 
 /**
- * A cost tile a person may type over. Blank shows the register's figure in grey and uses it; a
- * typed figure wins and is saved. A part not ticked into the price shows as such and takes nothing.
+ * A cost cell a person may type over. Blank shows the register's figure in grey and uses it; a
+ * typed figure wins and is saved. A part not in the price shows a dash and takes nothing.
  */
-function EditTile({ label, value, placeholder, onChange, off, step = '0.01', strong = false }) {
+function CostCell({ label, value, placeholder, onChange, off, step = '0.01' }) {
+  if (off) return <div className="xl-calc text-steel-500" title={`${label}: not in price`}>—</div>;
   return (
-    <label className={`block min-w-0 rounded-lg border px-2 py-1 ${off ? 'border-line/[0.06] opacity-60' : strong ? 'border-accent/40 bg-accent/[0.06]' : 'border-line/[0.1] bg-line/[0.02]'}`}>
-      <span className="block truncate text-xs text-steel-400">{label}</span>
-      {off ? (
-        <span className="block py-0.5 text-xs text-steel-500">not in price</span>
-      ) : (
-        <input
-          type="number"
-          min="0"
-          step={step}
-          className="w-full bg-transparent py-0.5 text-sm font-semibold tabular-nums text-steel-100 outline-none placeholder:font-normal placeholder:text-steel-400"
-          value={value}
-          placeholder={placeholder}
-          onChange={(event) => onChange(event.target.value)}
-          aria-label={label}
-        />
-      )}
-    </label>
+    <input
+      type="number"
+      min="0"
+      step={step}
+      className="xl-cell xl-num"
+      value={value}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+      aria-label={label}
+    />
   );
 }
 
-/** One model on the quotation: what it is, what it costs, and the rate it goes out at. */
-function ItemCard({ index, item, onChange, onResolve, onRemove, removable, markup, seesCost, registers, parts, editing, sent, onDetailed }) {
+/** A cost cell with its own tick — packing and misc are in the price only when ticked. */
+function TickCostCell({ label, checked, onTick, ...cell }) {
+  return (
+    <div className="flex items-center">
+      <input type="checkbox" className="ml-1.5 h-3.5 w-3.5 shrink-0" checked={checked} onChange={(event) => onTick(event.target.checked)} aria-label={`${label} in the price`} title={checked ? `${label} is in the price — untick to leave it out` : `Tick to put ${label.toLowerCase()} in the price`} />
+      <div className="min-w-0 flex-1"><CostCell label={label} off={!checked} {...cell} /></div>
+    </div>
+  );
+}
+
+/** The sheet's columns — letters as Excel shows them, the label as the plant's Entry sheet names it. */
+const COST_COLUMNS = [
+  { key: 'gram', label: 'Gram', width: 'w-[4.5rem]' },
+  { key: 'rate', label: '₹ / kg', width: 'w-[4.5rem]' },
+  { key: 'sub', label: 'Sub total', width: 'w-[4.75rem]' },
+  { key: 'job', label: 'Job work', width: 'w-[4.5rem]' },
+  { key: 'hookCost', label: 'Hook ₹', width: 'w-[4.5rem]' },
+  { key: 'clipCost', label: 'Clips ₹', width: 'w-[4.5rem]' },
+  { key: 'printCost', label: 'Print ₹', width: 'w-[4.5rem]' },
+  { key: 'packing', label: 'Packing ₹', width: 'w-[5.5rem]' },
+  { key: 'misc', label: 'Misc ₹', width: 'w-[5.5rem]' },
+  { key: 'inward', label: 'Inward ₹', width: 'w-[4.75rem]' },
+  { key: 'net', label: 'Net Total', width: 'w-[5rem]' },
+  { key: 't10', label: '10%', width: 'w-[4.5rem]' },
+  { key: 't15', label: '15%', width: 'w-[4.5rem]' },
+  { key: 't20', label: '20%', width: 'w-[4.5rem]' },
+];
+export function sheetColumns(seesCost) {
+  return [
+    { key: 'row', label: '#', width: 'w-10' },
+    { key: 'model', label: 'Hanger model', width: 'w-52', sticky: true },
+    { key: 'type', label: 'Trade / Manufacture', width: 'w-36' },
+    { key: 'material', label: 'Material', width: 'w-44' },
+    { key: 'colour', label: 'Colour', width: 'w-24' },
+    { key: 'print', label: 'Printing', width: 'w-36' },
+    { key: 'hook', label: 'Hook', width: 'w-40' },
+    { key: 'clips', label: 'Clips', width: 'w-40' },
+    ...(seesCost ? COST_COLUMNS : []),
+    { key: 'price', label: 'Quoted rate ₹', width: 'w-[6.5rem]' },
+    { key: 'moq', label: 'Min. pcs', width: 'w-24' },
+    { key: 'buyerModel', label: "Buyer's model no.", width: 'w-36' },
+    { key: 'actions', label: '', width: 'w-16' },
+  ];
+}
+
+/** "A", "B", … "AA" — the column letters along the top of the sheet. */
+export const columnLetter = (index) => {
+  let name = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+  return name;
+};
+
+/**
+ * One model on the quotation as a row of the sheet: what it is, what it costs, and the rate it
+ * goes out at — and under it, when opened, what the row has no column for: earlier quotes, the
+ * floor, the paise nudges, the supplier's side of a trade piece and the product details.
+ */
+function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup, seesCost, registers, parts, editing, sent, onDetailed, columns }) {
   const trade = item.procurement === TRADE;
   const tool = trade ? undefined : registers.mould(item.mould);
   const traded = trade ? registers.traded(item.tradedItem) : undefined;
@@ -184,6 +235,7 @@ function ItemCard({ index, item, onChange, onResolve, onRemove, removable, marku
   const print = registers.part(item.printRef);
   const cost = costOf(item, { tool, resin, hook, clip, print, traded });
   const suggested = suggestedPrice(cost.exactBase, markup);
+  const [open, setOpen] = useState(false);
   /* A bought-in piece whose master carries clips and packing has them: ticked once, when the item
      is picked, so its making cost shows whole — and untickable after, as any other line. */
   const tickedFor = useRef(null);
@@ -200,234 +252,251 @@ function ItemCard({ index, item, onChange, onResolve, onRemove, removable, marku
   const setFrom = (key) => (event) => set(key)(event.target.value);
   const choose = (key) => (value) => onChange(pick(item, key, value || ''));
   const toggle = (flag) => (on) => onChange(tick(item, flag, on));
+  /* Hook and clips: one dropdown — "Not in price", or the part, which puts it in. */
+  const partPick = (flag, key) => (value) => onChange(value === OFF ? tick(item, flag, false) : tick(pick(item, key, value), flag, true));
   const figure = (key) => (value) => onChange({ ...item, figures: { ...item.figures, [key]: value } });
   const reg = (key, digits = 2) => (cost.register[key] ? Number(cost.register[key]).toFixed(digits) : '0.00');
   const n = index + 1;
   const priceLocked = editing && sent;
   const returns = returnsOf(item.unitPrice === '' ? suggested : item.unitPrice, cost.exactBase);
+  const tiers = tiersOf(cost.exactBase);
+  const missing = editing && item.missingAtOpen.length > 0;
 
-  const hookName = !item.withHook ? 'No hook' : hook?.name || 'Mould hook';
-  const name = (trade ? traded?.modelNumber : tool?.mouldCode) || item.modelNumber || `Item ${n}`;
+  const cells = {
+    row: (
+      <button
+        type="button"
+        className="flex h-9 w-full items-center justify-center gap-0.5 bg-line/[0.06] text-xs font-semibold text-steel-400 hover:text-steel-100"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`${open ? 'Hide' : 'Show'} more on item ${n}`}
+        title="Earlier quotes, floor, nudges and details"
+      >
+        {n}<span aria-hidden className="text-xs">{open ? '▾' : '▸'}</span>
+      </button>
+    ),
+    /* Every model on one list — the moulds made here and the trading master's bought-in pieces —
+       so the person types the code the buyer said and the type follows the pick. */
+    model: (
+      <MasterModelSelect
+        value={trade ? (item.tradedItem ? `t${item.tradedItem}` : '') : (item.mould ? `m${item.mould}` : '')}
+        onChange={(ref) => onChange(modelPicked(item, ref))}
+        disabled={priceLocked}
+        emptyLabel="Search model (e.g. AC-25)"
+        inputClassName="xl-cell"
+        aria-label={`Model on item ${n}`}
+      />
+    ),
+    type: (
+      <select
+        className="xl-cell"
+        value={item.procurement}
+        disabled={priceLocked}
+        onChange={(event) => onChange(pick(pick({ ...item, procurement: event.target.value }, 'mould', ''), 'tradedItem', ''))}
+        aria-label={`Made here or trade on item ${n}`}
+      >
+        <option value={MANUFACTURE}>Manufacture</option>
+        <option value={TRADE}>Trade</option>
+      </select>
+    ),
+    material: <MaterialSelect value={item.materialRef} onChange={choose('materialRef')} emptyLabel="Material" inputClassName="xl-cell" aria-label={`Material on item ${n}`} />,
+    colour: <input className="xl-cell" value={item.colour} onChange={setFrom('colour')} placeholder="White" aria-label={`Colour on item ${n}`} />,
+    print: (
+      <select className="xl-cell" value={item.printRef} onChange={(event) => choose('printRef')(event.target.value)} aria-label={`Printing on item ${n}`}>
+        <option value={NONE}>No printing</option>
+        <option value={AS_MOULD}>{`As the mould${seesCost && tool ? ` (${rupees(tool.printingCost || 0)})` : ''}`}</option>
+        {parts.print.map((row) => (
+          <option key={row._id} value={row._id}>{`${row.name}${rateOf(seesCost, row.ratePerPiece)}`}</option>
+        ))}
+      </select>
+    ),
+    hook: <PartCell label={`Hook on item ${n}`} on={item.withHook} value={item.hookRef} onPick={partPick('withHook', 'hookRef')} rows={parts.hook} fromMould={tool ? tool.hookCost || 0 : null} seesCost={seesCost} />,
+    clips: <PartCell label={`Clips on item ${n}`} on={item.withClip} value={item.clipRef} onPick={partPick('withClip', 'clipRef')} rows={parts.clip} fromMould={tool ? tool.clipsCost || 0 : null} seesCost={seesCost} />,
+    /* The making cost — resin, job work, hook, clips, packing — for a made piece and a bought-in one
+       alike: the trading master's build-up fills the cells [utils/quoteBuilder.js `costOf`]. */
+    gram: <CostCell label={`Grammage (g) on item ${n}`} value={item.figures.gramWeight} placeholder={cost.register.gramWeight ? String(cost.register.gramWeight) : '0'} onChange={figure('gramWeight')} step={GRAM_STEP} />,
+    rate: <CostCell label={`${cost.resin ? `${cost.resin}/kg` : 'Material/kg'} on item ${n}`} value={item.figures.rawMaterialRate} placeholder={reg('rawMaterialRate')} onChange={figure('rawMaterialRate')} />,
+    sub: <div className="xl-calc" title="Gram × ₹/kg ÷ 1000">{cost.materialCost ? cost.materialCost.toFixed(2) : ''}</div>,
+    job: <CostCell label={`Job cost on item ${n}`} value={item.figures.jobWorkCost} placeholder={reg('jobWorkCost')} onChange={figure('jobWorkCost')} />,
+    /* The hook's price is written in, not greyed: the register's where it has one, nothing where it has none, changeable either way. */
+    hookCost: <CostCell label={`Hook cost on item ${n}`} value={item.figures.hookCost === '' ? reg('hookCost') : item.figures.hookCost} placeholder="0.00" onChange={figure('hookCost')} off={!item.withHook} />,
+    clipCost: <CostCell label={`Clip cost on item ${n}`} value={item.figures.metalClipsCost} placeholder={reg('metalClipsCost')} onChange={figure('metalClipsCost')} off={!item.withClip} />,
+    printCost: <CostCell label={`Printing cost on item ${n}`} value={item.figures.printingCost} placeholder={reg('printingCost')} onChange={figure('printingCost')} off={item.printRef === NONE} />,
+    packing: <TickCostCell label="Packing" checked={item.withPacking} onTick={toggle('withPacking')} value={item.figures.packingCost} placeholder={reg('packingCost')} onChange={figure('packingCost')} />,
+    misc: <TickCostCell label="Misc" checked={item.withMisc} onTick={toggle('withMisc')} value={item.figures.otherCost} placeholder="0.00" onChange={figure('otherCost')} />,
+    /* What the supplier charges, for a bought-in piece: when given, it is the cost the price is built on. */
+    inward: trade
+      ? <CostCell label={`Inward price on item ${n}`} value={item.figures.inwardPrice} placeholder={reg('inwardPrice')} onChange={figure('inwardPrice')} />
+      : <div className="xl-calc text-steel-500" title="Made here — no inward price">—</div>,
+    net: <div className="xl-calc font-bold text-steel-50" title={cost.supplied ? 'Inward price + print + misc' : 'Sub total + job work + hook + clips + print + packing + misc'}>{cost.base ? cost.base.toFixed(2) : ''}</div>,
+    ...Object.fromEntries(tiers.map(([percent, price]) => [`t${percent}`, (
+      <button
+        type="button"
+        disabled={!price || priceLocked}
+        onClick={() => set('unitPrice')(price.toFixed(2))}
+        className={`xl-calc w-full ${samePrice(item.unitPrice, price) ? 'bg-flame-500/15 font-bold text-steel-50' : 'hover:bg-flame-500/10'} disabled:hover:bg-line/[0.05]`}
+        title={percent === 10 ? 'The floor — click to quote at it' : `Cost plus ${percent}% — click to quote at it`}
+      >
+        {price ? price.toFixed(2) : ''}
+      </button>
+    )])),
+    price: (
+      <input
+        type="number"
+        min="0"
+        step="0.05"
+        className="xl-cell xl-num bg-warn-500/[0.08] font-bold"
+        value={item.unitPrice}
+        onChange={setFrom('unitPrice')}
+        disabled={priceLocked}
+        placeholder={seesCost && suggested ? suggested.toFixed(2) : '—'}
+        aria-label={`Final rate on item ${n}`}
+        title={priceLocked ? 'Rate with the buyer — change it by a revision' : 'Final quoted rate / piece (₹)'}
+      />
+    ),
+    moq: <input type="number" min="0" className="xl-cell xl-num" value={item.moq} onChange={setFrom('moq')} placeholder={(trade ? traded?.moq : tool?.moq) ? String(trade ? traded.moq : tool.moq) : ''} aria-label={`Minimum on item ${n}`} />,
+    buyerModel: <input className="xl-cell" value={item.modelNumber} onChange={setFrom('modelNumber')} onBlur={onResolve} disabled={priceLocked} placeholder={(trade ? traded?.modelNumber : tool?.mouldCode) || 'NPT-400S'} aria-label={`Model number on item ${n}`} />,
+    actions: (
+      <div className="flex h-9 items-center justify-center">
+        <button
+          type="button"
+          className="grid h-7 w-7 place-items-center rounded text-steel-400 hover:bg-line/[0.08] hover:text-danger-400 disabled:opacity-30"
+          onClick={onRemove}
+          disabled={!removable}
+          aria-label={`Remove item ${n}`}
+          title={removable ? 'Remove this item' : sent ? 'A model comes off a sent quotation through a revision' : 'A quotation needs at least one item'}
+        >
+          ×
+        </button>
+      </div>
+    ),
+  };
 
   return (
-    <div className="rounded-xl border border-line/[0.1] bg-line/[0.015] p-3">
-      <div className="flex items-start gap-2">
-        <span className="mt-6 w-5 shrink-0 text-xs font-bold text-steel-400">{n}</span>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 md:grid-cols-12">
-          {/* Every model on one list — the moulds made here and the trading master's bought-in
-              pieces — so the person types the code the buyer said and the type follows the pick. */}
-          <Box label="Model" className="col-span-2 md:col-span-3">
-            <MasterModelSelect
-              value={trade ? (item.tradedItem ? `t${item.tradedItem}` : '') : (item.mould ? `m${item.mould}` : '')}
-              onChange={(ref) => onChange(modelPicked(item, ref))}
-              disabled={priceLocked}
-              emptyLabel="Search model (e.g. AC-25)"
-              aria-label={`Model on item ${n}`}
-            />
-          </Box>
-          <Box label="Type" className="md:col-span-2">
-            <select
-              className="input"
-              value={item.procurement}
-              disabled={priceLocked}
-              onChange={(event) => onChange(pick(pick({ ...item, procurement: event.target.value }, 'mould', ''), 'tradedItem', ''))}
-              aria-label={`Made here or trade on item ${n}`}
-            >
-              <option value={MANUFACTURE}>Made here</option>
-              <option value={TRADE}>Trade (bought in)</option>
-            </select>
-          </Box>
-          <Box label="Material" className="col-span-2 md:col-span-3">
-            <MaterialSelect value={item.materialRef} onChange={choose('materialRef')} emptyLabel="Material" aria-label={`Material on item ${n}`} />
-          </Box>
-          <Box label="Colour" className="md:col-span-2">
-            <input className="input" value={item.colour} onChange={setFrom('colour')} placeholder="White" aria-label={`Colour on item ${n}`} />
-          </Box>
-          <Box label="Printing" className="md:col-span-2">
-            <select className="input" value={item.printRef} onChange={(event) => choose('printRef')(event.target.value)} aria-label={`Printing on item ${n}`}>
-              <option value={NONE}>No printing</option>
-              <option value={AS_MOULD}>{`As the mould${seesCost && tool ? ` (${rupees(tool.printingCost || 0)})` : ''}`}</option>
-              {parts.print.map((row) => (
-                <option key={row._id} value={row._id}>{`${row.name}${rateOf(seesCost, row.ratePerPiece)}`}</option>
-              ))}
-            </select>
-          </Box>
-        </div>
-        <div className="mt-5 flex shrink-0 flex-col items-center gap-1">
-          <button
-            type="button"
-            className="grid h-9 w-9 place-items-center rounded-lg text-steel-400 hover:bg-line/[0.06] hover:text-steel-100 disabled:opacity-30"
-            onClick={onRemove}
-            disabled={!removable}
-            aria-label={`Remove item ${n}`}
-            title={removable ? 'Remove this item' : sent ? 'A model comes off a sent quotation through a revision' : 'A quotation needs at least one item'}
-          >
-            ×
-          </button>
-        </div>
-      </div>
-
-      {/* In the price only when ticked. */}
-      <div className={`mt-2 grid grid-cols-2 gap-2 pl-7 ${seesCost ? 'md:grid-cols-4' : 'md:grid-cols-2'}`}>
-        <Tick label="Hook" checked={item.withHook} onChange={toggle('withHook')}>
-          <PartSelectPlain label={`Hook on item ${n}`} value={item.hookRef} onChange={choose('hookRef')} rows={parts.hook} fromMould={tool ? tool.hookCost || 0 : null} seesCost={seesCost} />
-        </Tick>
-        <Tick label="Clips" checked={item.withClip} onChange={toggle('withClip')}>
-          <PartSelectPlain label={`Clips on item ${n}`} value={item.clipRef} onChange={choose('clipRef')} rows={parts.clip} fromMould={tool ? tool.clipsCost || 0 : null} seesCost={seesCost} />
-        </Tick>
-        {seesCost && <Tick label="Packing" checked={item.withPacking} onChange={toggle('withPacking')} />}
-        {seesCost && <Tick label="Misc" checked={item.withMisc} onChange={toggle('withMisc')} />}
-      </div>
-
-      {seesCost && (
-        <div className="mt-2 grid grid-cols-2 gap-1.5 pl-7 sm:grid-cols-4 xl:grid-cols-12">
-          {/* The making cost — resin, job work, hook, clips, packing — for a made piece and a bought-in one
-              alike: the trading master's build-up fills the tiles [utils/quoteBuilder.js `costOf`]. */}
-          <EditTile label="Grammage (g)" value={item.figures.gramWeight} placeholder={cost.register.gramWeight ? String(cost.register.gramWeight) : '0'} onChange={figure('gramWeight')} step={GRAM_STEP} />
-          <EditTile label={cost.resin ? `${cost.resin}/kg` : 'Material/kg'} value={item.figures.rawMaterialRate} placeholder={reg('rawMaterialRate')} onChange={figure('rawMaterialRate')} />
-          <Tile label="Material cost" value={rupees(cost.materialCost)} />
-          <EditTile label="Job cost" value={item.figures.jobWorkCost} placeholder={reg('jobWorkCost')} onChange={figure('jobWorkCost')} />
-          {/* The hook's price is written in, not greyed: the register's where it has one, nothing where it has none, changeable either way. */}
-          <EditTile label="Hook cost" value={item.figures.hookCost === '' ? reg('hookCost') : item.figures.hookCost} placeholder="0.00" onChange={figure('hookCost')} off={!item.withHook} />
-          <EditTile label="Clip cost" value={item.figures.metalClipsCost} placeholder={reg('metalClipsCost')} onChange={figure('metalClipsCost')} off={!item.withClip} />
-          <EditTile label="Packing cost" value={item.figures.packingCost} placeholder={reg('packingCost')} onChange={figure('packingCost')} off={!item.withPacking} />
-          <Tile label="Making cost" value={rupees(cost.makeCost)} strong={trade} />
-          <EditTile label="Printing cost" value={item.figures.printingCost} placeholder={reg('printingCost')} onChange={figure('printingCost')} off={item.printRef === NONE} />
-          <EditTile label="Misc cost" value={item.figures.otherCost} placeholder="0.00" onChange={figure('otherCost')} off={!item.withMisc} />
-          {!trade && <Tile label="Base price" value={rupees(cost.base)} strong />}
-          {!trade && <Tile label="Suggested" value={rupees(suggested)} strong />}
-        </div>
-      )}
-      {seesCost && trade && (
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-lg border border-aqua-500/25 bg-aqua-500/[0.05] p-1.5 pl-2 sm:grid-cols-3 xl:grid-cols-6" data-trade-price>
-          {/* Beneath the making cost: what the supplier charges, what that leaves them, and the price built on it. */}
-          <EditTile label="Inward price" value={item.figures.inwardPrice} placeholder={reg('inwardPrice')} onChange={figure('inwardPrice')} strong />
-          <Tile
-            label="Supplier keeps"
-            value={cost.supplierKeeps == null ? '—' : `${rupees(cost.supplierKeeps)} · ${cost.supplierPercent}%`}
-            tone={cost.supplierPercent == null ? undefined : cost.supplierPercent > 20 ? 'text-danger-400' : cost.supplierPercent > 10 ? 'text-warn-400' : 'text-success-400'}
-          />
-          <Tile label="Making + 10%" value={rupees(cost.makeAt[0][1])} />
-          <Tile label="Making + 20%" value={rupees(cost.makeAt[1][1])} />
-          <Tile label="Base price" value={rupees(cost.base)} strong />
-          <Tile label="Suggested" value={rupees(suggested)} strong />
-          <p className="col-span-full text-xs text-steel-400">
-            {cost.supplied
-              ? `Priced on the inward price — the resin, job work, hook, clips and packing are in what the supplier charges; printing and misc are the plant’s own. ${cost.supplierKeeps != null ? `The supplier keeps ${cost.supplierPercent}% over the making cost.` : 'Give the item its build-up on the trading master to see what the supplier keeps.'}`
-              : 'No inward price from the supplier yet: priced on the making cost. Type the inward price to price on it instead.'}
-          </p>
-        </div>
-      )}
-
-      {/* The product details the enquiry did not give — filled in where known; never a gate on the quote. */}
-      {editing && item.missingAtOpen.length > 0 && (
-        <div className="mt-2 ml-7 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-line/[0.1] px-3 py-2 text-xs">
-          <span className="font-semibold text-steel-100">Not given on the enquiry: {sayList(item.missingAtOpen)}</span>
-          <input className="input h-8 w-56 text-xs" value={item.detailPacking} onChange={setFrom('detailPacking')} placeholder="Packing — 200 pcs per carton" aria-label={`Packing details on item ${n}`} />
-        </div>
-      )}
-
-      <div className="mt-2 grid grid-cols-2 items-end gap-2 pl-7 md:grid-cols-12">
-        <Box label="Buyer's model no." className="md:col-span-2">
-          <input className="input" value={item.modelNumber} onChange={setFrom('modelNumber')} onBlur={onResolve} disabled={priceLocked} placeholder={(trade ? traded?.modelNumber : tool?.mouldCode) || 'NPT-400S'} aria-label={`Model number on item ${n}`} />
-        </Box>
-        <Box label="Min. pcs" className="md:col-span-2">
-          <input type="number" min="0" className="input" value={item.moq} onChange={setFrom('moq')} placeholder={(trade ? traded?.moq : tool?.moq) ? String(trade ? traded.moq : tool.moq) : ''} aria-label={`Minimum on item ${n}`} />
-        </Box>
-        <div className="col-span-2 md:col-span-4">
-          <Box label={priceLocked ? 'Rate with the buyer — change it by a revision' : 'Final quoted rate / piece (₹)'}>
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                min="0"
-                step="0.05"
-                className="input min-w-0 flex-1 font-semibold tabular-nums"
-                value={item.unitPrice}
-                onChange={setFrom('unitPrice')}
-                disabled={priceLocked}
-                placeholder={seesCost && suggested ? suggested.toFixed(2) : '—'}
-                aria-label={`Final rate on item ${n}`}
-              />
-              {!priceLocked && [-10, -5, 5, 10].map((step) => (
-                <button
-                  key={step}
-                  type="button"
-                  className="h-9 shrink-0 rounded-md border border-line/[0.15] px-1.5 text-xs font-semibold text-steel-200 hover:border-accent/50 hover:text-steel-50"
-                  onClick={() => set('unitPrice')(nudge(item.unitPrice === '' ? suggested || 0 : item.unitPrice, step))}
-                  aria-label={`${step > 0 ? 'Add' : 'Take off'} ${Math.abs(step)} paise on item ${n}`}
-                >
-                  {step > 0 ? `+${step}p` : `${step}p`}
-                </button>
-              ))}
+    <>
+      <tr data-row={index} className={trade ? 'bg-aqua-500/[0.03]' : undefined}>
+        {columns.map((column) => (
+          <td key={column.key} data-col={column.key} className={`${column.width} ${column.sticky ? 'sticky left-10 z-[1] bg-ink-900' : ''} ${column.key === 'row' ? 'sticky left-0 z-[1] bg-ink-900' : ''}`}>
+            {cells[column.key]}
+          </td>
+        ))}
+      </tr>
+      {(open || missing) && (
+        <tr>
+          <td colSpan={columns.length} className="bg-line/[0.02] px-3 py-2">
+            <div className="sticky left-3 flex max-w-[calc(100vw-6rem)] flex-col gap-2 lg:max-w-[1300px]">
+              {/* The product details the enquiry did not give — filled in where known; never a gate on the quote. */}
+              {missing && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                  <span className="font-semibold text-steel-100">Not given on the enquiry: {sayList(item.missingAtOpen)}</span>
+                  <input className="input h-8 min-h-0 w-56 py-1 text-xs" value={item.detailPacking} onChange={setFrom('detailPacking')} placeholder="Packing — 200 pcs per carton" aria-label={`Packing details on item ${n}`} />
+                </div>
+              )}
+              {open && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <div className="min-w-0 max-w-md flex-1">
+                    {trade
+                      ? <p className="rounded-lg border border-line/[0.1] px-3 py-1.5 text-steel-400">Trade hanger — costed at the supplier’s inward price, no material added.</p>
+                      : <PreviousPrice mould={item.mould} material={item.materialRef} hook={item.withHook ? item.hookRef : NONE} clip={item.withClip ? item.clipRef : NONE} />}
+                  </div>
+                  {!priceLocked && [-10, -5, 5, 10].map((step) => (
+                    <button
+                      key={step}
+                      type="button"
+                      className="h-8 shrink-0 rounded-md border border-line/[0.15] px-1.5 font-semibold text-steel-200 hover:border-accent/50 hover:text-steel-50"
+                      onClick={() => set('unitPrice')(nudge(item.unitPrice === '' ? suggested || 0 : item.unitPrice, step))}
+                      aria-label={`${step > 0 ? 'Add' : 'Take off'} ${Math.abs(step)} paise on item ${n}`}
+                    >
+                      {step > 0 ? `+${step}p` : `${step}p`}
+                    </button>
+                  ))}
+                  {seesCost && suggested != null && !priceLocked && (
+                    <button type="button" className="btn-secondary h-8 min-h-0 shrink-0 whitespace-nowrap px-3 text-xs" onClick={() => set('unitPrice')(suggested.toFixed(2))} disabled={samePrice(item.unitPrice, suggested)}>
+                      Use {rupees(suggested)} (Net + {markup}%)
+                    </button>
+                  )}
+                  {seesCost && returns && (
+                    <span className="text-steel-300">
+                      Markup <b className="text-steel-100">{returns.markup}%</b> · Margin <b className="text-steel-100">{returns.margin}%</b> ({rupees(returns.perPiece)}/pc)
+                    </span>
+                  )}
+                  {seesCost && editing && (
+                    <label className="flex items-center gap-1.5 text-steel-300">
+                      Floor
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="input h-8 min-h-0 w-24 py-1 text-xs tabular-nums"
+                        value={item.minimumOverride}
+                        onChange={setFrom('minimumOverride')}
+                        placeholder={tiers[0][1] ? tiers[0][1].toFixed(2) : ''}
+                        aria-label={`Floor override on item ${n}`}
+                        title="Blank means the standing floor, the 10% tier. Below the floor goes to Admin."
+                      />
+                    </label>
+                  )}
+                  {seesCost && editing && item.lineId && onDetailed && (
+                    <button type="button" className="ml-auto font-semibold text-accent hover:underline" onClick={() => onDetailed(item.lineId)}>
+                      Detailed view ↗
+                    </button>
+                  )}
+                </div>
+              )}
+              {open && seesCost && trade && (
+                <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-aqua-500/25 bg-aqua-500/[0.05] p-1.5 pl-2 sm:grid-cols-3 xl:grid-cols-6" data-trade-price>
+                  {/* The supplier's side: what they charge, what that leaves them, and the price built on it. */}
+                  <EditTile label="Inward price" value={item.figures.inwardPrice} placeholder={reg('inwardPrice')} onChange={figure('inwardPrice')} strong />
+                  <Tile
+                    label="Supplier keeps"
+                    value={cost.supplierKeeps == null ? '—' : `${rupees(cost.supplierKeeps)} · ${cost.supplierPercent}%`}
+                    tone={cost.supplierPercent == null ? undefined : cost.supplierPercent > 20 ? 'text-danger-400' : cost.supplierPercent > 10 ? 'text-warn-400' : 'text-success-400'}
+                  />
+                  <Tile label="Making cost" value={rupees(cost.makeCost)} strong={trade} />
+                  <Tile label="Making + 10%" value={rupees(cost.makeAt[0][1])} />
+                  <Tile label="Making + 20%" value={rupees(cost.makeAt[1][1])} />
+                  <Tile label="Suggested" value={rupees(suggested)} strong />
+                  <p className="col-span-full text-xs text-steel-400">
+                    {cost.supplied
+                      ? `Priced on the inward price — the resin, job work, hook, clips and packing are in what the supplier charges; printing and misc are the plant’s own. ${cost.supplierKeeps != null ? `The supplier keeps ${cost.supplierPercent}% over the making cost.` : 'Give the item its build-up on the trading master to see what the supplier keeps.'}`
+                      : 'No inward price from the supplier yet: priced on the making cost. Type the inward price to price on it instead.'}
+                  </p>
+                </div>
+              )}
             </div>
-          </Box>
-        </div>
-        <div className="col-span-2 flex items-end gap-2 md:col-span-4">
-          <div className="min-w-0 flex-1">
-            {trade
-              ? <p className="rounded-lg border border-line/[0.1] px-3 py-1.5 text-xs text-steel-400">Trade hanger — costed at the supplier’s inward price, no material added.</p>
-              : <PreviousPrice mould={item.mould} material={item.materialRef} hook={item.withHook ? item.hookRef : NONE} clip={item.withClip ? item.clipRef : NONE} />}
-          </div>
-          {seesCost && suggested != null && !priceLocked && (
-            <button
-              type="button"
-              className="btn-secondary h-9 shrink-0 whitespace-nowrap px-3 text-xs"
-              onClick={() => set('unitPrice')(suggested.toFixed(2))}
-              disabled={samePrice(item.unitPrice, suggested)}
-            >
-              Use {rupees(suggested)}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {seesCost && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-7 text-xs">
-          <span className="text-steel-400">{name} · {trade ? 'Trade' : hookName} · Base {rupees(cost.base)} + {markup}% = <span className="font-semibold text-steel-200">{rupees(suggested)}</span></span>
-          {/* The standing tiers, side by side: choosing between them is the pricing decision. */}
-          <span className="flex items-center gap-1">
-            {tiersOf(cost.exactBase).map(([percent, price]) => (
-              <button
-                key={percent}
-                type="button"
-                disabled={!price || priceLocked}
-                onClick={() => set('unitPrice')(price.toFixed(2))}
-                className={`rounded-md border px-2 py-1 font-semibold tabular-nums disabled:opacity-40 ${samePrice(item.unitPrice, price) ? 'border-accent bg-accent/10 text-steel-50' : 'border-line/[0.15] text-steel-200 hover:border-accent/50'}`}
-                title={percent === 10 ? 'The floor' : `Cost plus ${percent}%`}
-              >
-                {percent}%{percent === 10 ? ' floor' : ''} {price ? rupees(price) : '—'}
-              </button>
-            ))}
-          </span>
-          {returns && (
-            <span className="text-steel-300">
-              Markup <b className="text-steel-100">{returns.markup}%</b> · Margin <b className="text-steel-100">{returns.margin}%</b> ({rupees(returns.perPiece)}/pc)
-            </span>
-          )}
-          {editing && (
-            <label className="flex items-center gap-1.5 text-steel-300">
-              Floor
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                className="input h-8 w-24 text-xs tabular-nums"
-                value={item.minimumOverride}
-                onChange={setFrom('minimumOverride')}
-                placeholder={tiersOf(cost.exactBase)[0][1] ? tiersOf(cost.exactBase)[0][1].toFixed(2) : ''}
-                aria-label={`Floor override on item ${n}`}
-                title="Blank means the standing floor, the 10% tier. Below the floor goes to Admin."
-              />
-            </label>
-          )}
-          {editing && item.lineId && onDetailed && (
-            <button type="button" className="ml-auto font-semibold text-accent hover:underline" onClick={() => onDetailed(item.lineId)}>
-              Detailed view ↗
-            </button>
-          )}
-        </div>
+          </td>
+        </tr>
       )}
-    </div>
+    </>
+  );
+}
+
+/**
+ * Enter moves down the column, Shift+Enter up — as in Excel — and never submits the form from
+ * inside the sheet. A dropdown list that is open keeps its own Enter.
+ */
+function moveInSheet(event) {
+  if (event.key !== 'Enter' || event.defaultPrevented) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.tagName === 'BUTTON') return;
+  if (target.getAttribute('aria-expanded') === 'true') return;
+  const cell = target.closest('td[data-col]');
+  const row = target.closest('tr[data-row]');
+  if (!cell || !row) return;
+  event.preventDefault();
+  const sheet = row.closest('tbody');
+  const rows = [...sheet.querySelectorAll('tr[data-row]')];
+  const next = rows[rows.indexOf(row) + (event.shiftKey ? -1 : 1)];
+  next?.querySelector(`td[data-col="${cell.dataset.col}"] input:not([type=checkbox]), td[data-col="${cell.dataset.col}"] select`)?.focus();
+}
+
+/** A label cell and its value cell in the sheet's head — the blue caption the plant's sheet uses. */
+function HeadCell({ label, children, wide = false }) {
+  return (
+    <>
+      <th scope="row" className="w-32 whitespace-nowrap bg-flame-500/[0.07] px-2 text-left text-xs font-bold text-aqua-400">{label}</th>
+      <td className={wide ? 'min-w-[16rem]' : 'min-w-[10rem]'}>{children}</td>
+    </>
   );
 }
 
@@ -654,108 +723,158 @@ export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: gi
     return <div className="flex flex-1 items-center justify-center text-sm text-steel-400">{error ? <Notice tone="danger">{error}</Notice> : 'Loading the quotation…'}</div>;
   }
 
+  const columns = sheetColumns(seesCost);
+  const paymentChoices = PAYMENT_TERMS.includes(terms.paymentTerms) || !terms.paymentTerms ? PAYMENT_TERMS : [terms.paymentTerms, ...PAYMENT_TERMS];
+  const deliveryChoices = DELIVERY_TERMS.includes(terms.deliveryTerms) || !terms.deliveryTerms ? DELIVERY_TERMS : [terms.deliveryTerms, ...DELIVERY_TERMS];
+
   return (
     <form onSubmit={submit} className="-mr-2 flex min-h-0 flex-1 flex-col overflow-y-auto pr-2 lg:mr-0 lg:overflow-hidden lg:pr-0">
-      {/* The document — fixed at the top. */}
-      <div className="grid shrink-0 grid-cols-2 gap-x-3 gap-y-2 lg:grid-cols-4">
-        {editing ? (
-          <>
-            <Box label="Customer">
-              <input className="input text-steel-300" value={customerName} readOnly aria-label="Customer" />
-            </Box>
-            <Box label="Enquiry">
-              <input className="input text-steel-300" value={loaded.enquiry?.number || '—'} readOnly aria-label="Enquiry" />
-            </Box>
-          </>
-        ) : (
-          <>
-            <Box label="Customer">
-              <CustomerSelect value={customer} onChange={(next) => { setCustomer(next || ''); setEnquiry(''); setCustomerName(''); }} fallbackLabel={customerName || undefined} aria-label="Customer" />
-            </Box>
-            <Box label="Enquiry (optional)">
-              <EnquirySelect value={enquiry || undefined} onChange={(next) => setEnquiry(next || '')} customer={customer || undefined} aria-label="Enquiry" />
-            </Box>
-          </>
-        )}
-        <Box label="Quotation number">
-          <input className="input text-steel-300" value={editing ? `${loaded.number}${sent ? ' · sent' : ''}` : nextNumber ? `${nextNumber} (next)` : 'Given on save'} readOnly aria-label="Quotation number" title={editing ? undefined : "Given when saved — the next number in the year's sequence"} />
-        </Box>
-        <Box label="Date">
-          <input className="input text-steel-300" value={formatDate(editing ? loaded.createdAt : new Date())} readOnly aria-label="Date" />
-        </Box>
-        <Box label="Payment terms">
-          <input className="input" list="quote-payment-terms" value={terms.paymentTerms} onChange={setTerm('paymentTerms')} disabled={sent} aria-label="Payment terms" />
-          <datalist id="quote-payment-terms">{PAYMENT_TERMS.map((value) => <option key={value} value={value} />)}</datalist>
-        </Box>
-        <Box label="Delivery terms">
-          <input className="input" list="quote-delivery-terms" value={terms.deliveryTerms} onChange={setTerm('deliveryTerms')} disabled={sent} aria-label="Delivery terms" />
-          <datalist id="quote-delivery-terms">{DELIVERY_TERMS.map((value) => <option key={value} value={value} />)}</datalist>
-        </Box>
-        {seesCost && (
-          <Box label="Margin / Mark-up">
-            <select className="input" value={markup} onChange={(event) => setMarkup(Number(event.target.value))} aria-label="Margin / Mark-up">
-              {MARKUPS.map((value) => <option key={value} value={value}>{value}%{value === 10 ? ' (minimum)' : ''}</option>)}
-            </select>
-          </Box>
-        )}
-        <Box label="Valid until" className={seesCost ? '' : 'lg:col-span-2'}>
-          <input type="date" className="input" min={editing && terms.validUntil === savedValidity ? undefined : inDays(0)} value={terms.validUntil} onChange={setTerm('validUntil')} disabled={sent} aria-label="Valid until" />
-        </Box>
+      {/* The head of the sheet — the document's facts, as label and value cells. */}
+      <div className="shrink-0 overflow-x-auto">
+        <table className="xl-grid w-full border-collapse text-sm">
+          <tbody>
+            <tr>
+              {editing ? (
+                <>
+                  <HeadCell label="Party" wide><input className="xl-cell text-steel-300" value={customerName} readOnly aria-label="Customer" /></HeadCell>
+                  <HeadCell label="Enquiry"><input className="xl-cell text-steel-300" value={loaded.enquiry?.number || '—'} readOnly aria-label="Enquiry" /></HeadCell>
+                </>
+              ) : (
+                <>
+                  <HeadCell label="Party" wide>
+                    <CustomerSelect value={customer} onChange={(next) => { setCustomer(next || ''); setEnquiry(''); setCustomerName(''); }} fallbackLabel={customerName || undefined} inputClassName="xl-cell" aria-label="Customer" />
+                  </HeadCell>
+                  <HeadCell label="Enquiry">
+                    <EnquirySelect value={enquiry || undefined} onChange={(next) => setEnquiry(next || '')} customer={customer || undefined} inputClassName="xl-cell" aria-label="Enquiry" />
+                  </HeadCell>
+                </>
+              )}
+              <HeadCell label="Quote No.">
+                <input className="xl-cell text-steel-300" value={editing ? `${loaded.number}${sent ? ' · sent' : ''}` : nextNumber ? `${nextNumber} (next)` : 'Given on save'} readOnly aria-label="Quotation number" title={editing ? undefined : "Given when saved — the next number in the year's sequence"} />
+              </HeadCell>
+              <HeadCell label="Date">
+                <input className="xl-cell text-steel-300" value={formatDate(editing ? loaded.createdAt : new Date())} readOnly aria-label="Date" />
+              </HeadCell>
+            </tr>
+            <tr>
+              <HeadCell label="Payment terms" wide>
+                <select className="xl-cell" value={terms.paymentTerms} onChange={setTerm('paymentTerms')} disabled={sent} aria-label="Payment terms">
+                  {!terms.paymentTerms && <option value="">Choose…</option>}
+                  {paymentChoices.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </HeadCell>
+              <HeadCell label="Delivery terms">
+                <select className="xl-cell" value={terms.deliveryTerms} onChange={setTerm('deliveryTerms')} disabled={sent} aria-label="Delivery terms">
+                  {!terms.deliveryTerms && <option value="">Choose…</option>}
+                  {deliveryChoices.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </HeadCell>
+              {seesCost ? (
+                <HeadCell label="Mark-up">
+                  <select className="xl-cell" value={markup} onChange={(event) => setMarkup(Number(event.target.value))} aria-label="Margin / Mark-up">
+                    {MARKUPS.map((value) => <option key={value} value={value}>{value}%{value === 10 ? ' (minimum)' : ''}</option>)}
+                  </select>
+                </HeadCell>
+              ) : (
+                <HeadCell label="Freight">
+                  <select className="xl-cell" value={terms.freightTerms} onChange={setTerm('freightTerms')} disabled={sent} aria-label="Freight">
+                    {FREIGHT.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </HeadCell>
+              )}
+              <HeadCell label="Valid until">
+                <input type="date" className="xl-cell" min={editing && terms.validUntil === savedValidity ? undefined : inDays(0)} value={terms.validUntil} onChange={setTerm('validUntil')} disabled={sent} aria-label="Valid until" />
+              </HeadCell>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      {/* The models — the only part that scrolls. */}
+      {/* The models — one row each, the only part that scrolls. */}
       <div className="mt-3 flex shrink-0 items-center justify-between gap-3">
         <p className="text-sm font-bold text-steel-100">
           Quotation items <span className="font-normal text-steel-400">· {items.length} of {MAX_ITEMS}</span>
           <span className="ml-2 hidden text-xs font-normal text-steel-400 md:inline">
-            {seesCost ? 'Costing is internal — the customer PDF shows model, material, photo and rate only.' : 'A blank rate goes to the Quotation department to price.'}
+            {seesCost
+              ? 'Grey cells work themselves out; a typed figure wins over the master. Click 10/15/20% to quote at it. Enter moves down. Costing is internal — the customer PDF shows model, material, photo and rate only.'
+              : 'A blank rate goes to the Quotation department to price. Enter moves down.'}
           </span>
         </p>
-        <button type="button" className="btn-secondary h-9 px-3 text-sm" onClick={addItem} disabled={items.length >= MAX_ITEMS || sent} title={sent ? 'A model is added to a sent quotation through a revision' : undefined}>+ Add item</button>
+        <button type="button" className="btn-secondary h-9 px-3 text-sm" onClick={addItem} disabled={items.length >= MAX_ITEMS || sent} title={sent ? 'A model is added to a sent quotation through a revision' : undefined}>+ Add row</button>
       </div>
-      <div ref={listRef} className="mt-2 space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
-        {items.map((item, index) => (
-          <ItemCard
-            key={item.key}
-            index={index}
-            item={item}
-            onChange={updateItem(index)}
-            onResolve={resolveItem(index)}
-            onRemove={() => removeItem(index)}
-            removable={items.length > 1 && !sent}
-            markup={markup}
-            seesCost={seesCost}
-            registers={registers}
-            parts={parts}
-            editing={editing}
-            sent={sent}
-            onDetailed={onDetailed}
-          />
-        ))}
+      <div ref={listRef} className="mt-2 overflow-x-auto rounded-lg border border-line/[0.16] lg:min-h-0 lg:flex-1 lg:overflow-y-auto" data-quote-sheet>
+        <table className="xl-grid w-max min-w-full table-fixed border-collapse text-sm" onKeyDown={moveInSheet}>
+          <thead className="sticky top-0 z-[2] bg-ink-900">
+            <tr aria-hidden>
+              {columns.map((column, at) => (
+                <th key={column.key} className={`${column.width} bg-ink-900 ${column.key === 'row' ? 'sticky left-0 z-[3]' : ''} ${column.sticky ? 'sticky left-10 z-[3]' : ''}`}>
+                  {/* Solid under the tint, so a frozen column hides what scrolls beneath it. */}
+                  <div className="flex h-6 items-center justify-center bg-line/[0.08] text-xs font-normal text-steel-500">{at === 0 ? '' : columnLetter(at - 1)}</div>
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {columns.map((column) => (
+                <th key={column.key} scope="col" className={`${column.width} bg-ink-900 ${column.key === 'row' ? 'sticky left-0 z-[3]' : ''} ${column.sticky ? 'sticky left-10 z-[3]' : ''}`}>
+                  <div className="flex min-h-9 items-center justify-center bg-flame-500/[0.09] px-1.5 py-1 text-center text-xs font-bold leading-tight text-steel-100">{column.label}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <ItemRow
+                key={item.key}
+                index={index}
+                item={item}
+                onChange={updateItem(index)}
+                onResolve={resolveItem(index)}
+                onRemove={() => removeItem(index)}
+                removable={items.length > 1 && !sent}
+                markup={markup}
+                seesCost={seesCost}
+                registers={registers}
+                parts={parts}
+                editing={editing}
+                sent={sent}
+                onDetailed={onDetailed}
+                columns={columns}
+              />
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {/* The rest of the terms and Save — fixed at the bottom. */}
-      <div className="mt-3 shrink-0 border-t border-line/[0.08] pt-3">
-        <div className="grid grid-cols-2 gap-x-3 gap-y-2 md:grid-cols-12">
-          <Box label="Freight" className="md:col-span-2">
-            <select className="input" value={terms.freightTerms} onChange={setTerm('freightTerms')} disabled={sent} aria-label="Freight">
-              {FREIGHT.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </Box>
-          <Box label="GST %" className="md:col-span-2">
-            <div className="flex items-center gap-2">
-              <input type="number" min="0" max="100" className="input min-w-0 flex-1" value={terms.isExport ? '' : terms.gstPercent} onChange={setTerm('gstPercent')} disabled={terms.isExport || sent} aria-label="GST %" />
-              <label className="flex shrink-0 items-center gap-1 text-xs text-steel-300">
-                <input type="checkbox" checked={terms.isExport} onChange={setTerm('isExport')} disabled={sent} /> Export
-              </label>
-            </div>
-          </Box>
-          <Box label="Packing" className="md:col-span-3">
-            <input className="input" value={terms.packing} onChange={setTerm('packing')} disabled={sent} placeholder="200 pcs per carton" aria-label="Packing" />
-          </Box>
-          <Box label="Remarks" className="col-span-2 md:col-span-5">
-            <input className="input" value={terms.remarks} onChange={setTerm('remarks')} disabled={sent} placeholder="Quotation remarks (optional)" aria-label="Remarks" />
-          </Box>
+      <div className="mt-3 shrink-0">
+        <div className="overflow-x-auto">
+          <table className="xl-grid w-full border-collapse text-sm">
+            <tbody>
+              <tr>
+                {seesCost && (
+                  <HeadCell label="Freight">
+                    <select className="xl-cell" value={terms.freightTerms} onChange={setTerm('freightTerms')} disabled={sent} aria-label="Freight">
+                      {FREIGHT.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  </HeadCell>
+                )}
+                <HeadCell label="GST %">
+                  <div className="flex items-center">
+                    <input type="number" min="0" max="100" className="xl-cell xl-num" value={terms.isExport ? '' : terms.gstPercent} onChange={setTerm('gstPercent')} disabled={terms.isExport || sent} aria-label="GST %" />
+                    <label className="flex shrink-0 items-center gap-1 px-2 text-xs text-steel-300">
+                      <input type="checkbox" checked={terms.isExport} onChange={setTerm('isExport')} disabled={sent} /> Export
+                    </label>
+                  </div>
+                </HeadCell>
+                <HeadCell label="Packing">
+                  <input className="xl-cell" value={terms.packing} onChange={setTerm('packing')} disabled={sent} placeholder="200 pcs per carton" aria-label="Packing" />
+                </HeadCell>
+                <HeadCell label="Remarks" wide>
+                  <input className="xl-cell" value={terms.remarks} onChange={setTerm('remarks')} disabled={sent} placeholder="Quotation remarks (optional)" aria-label="Remarks" />
+                </HeadCell>
+              </tr>
+            </tbody>
+          </table>
         </div>
         {error && <div className="mt-2"><Notice tone="danger">{error}</Notice></div>}
         <div className="mt-3 flex items-center justify-end gap-2">
