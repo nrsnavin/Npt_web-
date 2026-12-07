@@ -65,18 +65,35 @@ function roleContactPayload(values, editing) {
 
 const primaryContactOf = (customer) => customer?.contacts?.find((contact) => contact.isPrimary) || customer?.contacts?.[0];
 
-/** The order contact's name goes on the buyer's primary contact; the other contacts are kept. */
+/* The purchase contact: a contact of the buyer's marked Purchase, not the primary one — as the Excel import saves it [server: customerImport.service]. */
+const isPurchase = (contact) => /purchase/i.test(contact?.designation || '') && !contact?.isPrimary;
+const purchaseContactDefaults = (customer) => {
+  const found = (customer?.contacts || []).find(isPurchase);
+  return { sameAsOrder: !found && Boolean(customer?._id), name: found?.name || '', phone: localPhone(found?.mobile), email: found?.email || '' };
+};
+
+/**
+ * The order contact's name goes on the buyer's primary contact; the purchase contact is a
+ * contact of its own marked Purchase (none when it is the order contact); the others are kept.
+ */
 function contactsPayload(customer, values) {
   const name = values.orderContact?.trim();
-  const kept = (customer?.contacts || []).map(({ _id, ...contact }) => contact);
-  if (!name) return kept.length ? kept : undefined;
-  const at = kept.findIndex((contact) => contact.isPrimary);
-  const index = at >= 0 ? at : kept.length ? 0 : -1;
-  if (index >= 0) {
-    kept[index] = { ...kept[index], name, isPrimary: true };
-    return kept;
+  let kept = (customer?.contacts || []).filter((contact) => !isPurchase(contact)).map(({ _id, ...contact }) => contact);
+  if (name) {
+    const at = kept.findIndex((contact) => contact.isPrimary);
+    const index = at >= 0 ? at : kept.length ? 0 : -1;
+    if (index >= 0) kept[index] = { ...kept[index], name, isPrimary: true };
+    else kept = [{ name, mobile: values.mobile || undefined, whatsapp: (values.whatsappSame ? values.mobile : values.whatsapp) || undefined, email: values.email || undefined, isPrimary: true }];
   }
-  return [{ name, mobile: values.mobile || undefined, whatsapp: (values.whatsappSame ? values.mobile : values.whatsapp) || undefined, email: values.email || undefined, isPrimary: true }];
+  const purchase = values.purchaseContact || {};
+  const pName = purchase.name?.trim();
+  const pPhone = purchase.phone?.trim();
+  const pEmail = purchase.email?.trim();
+  if (!purchase.sameAsOrder && (pName || pPhone || pEmail)) {
+    kept.push({ name: pName || 'Purchase', designation: 'Purchase', mobile: pPhone || undefined, whatsapp: pPhone || undefined, email: pEmail || undefined, isPrimary: !kept.length });
+  }
+  const had = (customer?.contacts || []).length;
+  return kept.length || had ? kept : undefined;
 }
 
 /** Delivery, or accounts & payments: the order contact, or a person and a number of their own. */
@@ -147,6 +164,7 @@ export function CustomerForm({ customer, onClose, onSaved, onCreate, submitLabel
           deliveryMode: customer.deliveryMode || '',
           qcStandards: { ...(customer.qcStandards || {}) },
           orderContact: primaryContactOf(customer)?.name || '',
+          purchaseContact: purchaseContactDefaults(customer),
           deliveryContact: roleContactDefaults(customer.deliveryContact),
           accountsContact: roleContactDefaults(customer.accountsContact),
           /* Ticked when the record keeps no WhatsApp of its own, or the same number as Mobile. */
@@ -160,6 +178,7 @@ export function CustomerForm({ customer, onClose, onSaved, onCreate, submitLabel
           notifications: { whatsapp: true, email: true },
           ...customer,
           orderContact: primaryContactOf(customer)?.name || customer?.orderContact || '',
+          purchaseContact: purchaseContactDefaults(customer),
           deliveryContact: roleContactDefaults(customer?.deliveryContact),
           accountsContact: roleContactDefaults(customer?.accountsContact),
           whatsappSame: !customer?.whatsapp || customer?.whatsapp === customer?.mobile,
@@ -200,7 +219,7 @@ export function CustomerForm({ customer, onClose, onSaved, onCreate, submitLabel
   const submit = async (values) => {
     setError(null);
     const numeric = (value) => (value === '' || value == null ? undefined : Number(value));
-    const { orderContact: _orderContact, whatsappSame: same, ...rest } = values;
+    const { orderContact: _orderContact, whatsappSame: same, purchaseContact: _purchase, ...rest } = values;
     /* Ticked: WhatsApp is the mobile number; unticked: the number typed. */
     const whatsapp = same ? values.mobile : values.whatsapp;
     const payload = {
@@ -398,6 +417,14 @@ export function CustomerForm({ customer, onClose, onSaved, onCreate, submitLabel
         </Field>
       </div>
 
+      <RoleContactFields
+        register={register}
+        watch={watch}
+        name="purchaseContact"
+        title="Purchase contact"
+        personLabel="Purchase contact person"
+        phoneLabel="Purchase phone / WhatsApp"
+      />
       <RoleContactFields
         register={register}
         watch={watch}

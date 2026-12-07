@@ -18,7 +18,7 @@ test('one look for the reading: five levels, the badge with its reasons, the ful
   assert.match(risk, /title=\{\[risk\.why, \.\.\.\(risk\.reasons \|\| \[\]\)\]\.filter\(Boolean\)\.join\('\\n'\)\}/);
   assert.match(risk, /\$\{risk\.modelsLeft\}\/\$\{risk\.models\} models/, 'an order of several models says how many are left');
   assert.match(risk, /productionApi\.atRisk\(\)/);
-  assert.match(read('api/endpoints.js'), /atRisk: \(\) => api\.get\('\/production\/at-risk'\)/);
+  assert.match(read('api/endpoints.js'), /atRisk: \(\) => api\.get\('\/production\/at-risk', \{ feedback: false \}\)/);
 });
 
 test('the reading is on the enquiry page, the list, both queues, the desk cards and the workflow page', () => {
@@ -32,9 +32,9 @@ test('the reading is on the enquiry page, the list, both queues, the desk cards 
   assert.match(read('pages/ProductionWorkflow.jsx'), /title="The last team’s completion date for the model">Completion<\/th>/);
 });
 
-test('the at-risk list is on the Production, marketing and management desks and the overview', () => {
+test('the at-risk list is on every dashboard, as a side drawer shut by default', () => {
   const dashboard = read('pages/DepartmentDashboard.jsx');
-  assert.match(dashboard, /const RISK_DESKS = \['production', 'marketing', 'management'\];/);
-  assert.match(dashboard, /\{RISK_DESKS\.includes\(figures\.department\) && <DeliveryRiskPanel \/>\}/);
-  assert.match(read('pages/OverviewDashboard.jsx'), /<DeliveryRiskPanel \/>/);
+  assert.match(dashboard, /<AtRiskSide \/>/);
+  assert.doesNotMatch(dashboard, /RISK_DESKS/);
+  assert.doesNotMatch(read('pages/OverviewDashboard.jsx'), /<DeliveryRiskPanel \/>/);
 });

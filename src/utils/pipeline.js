@@ -765,9 +765,9 @@ export const MARKETING_STATUSES = [
   { value: 'photos_to_send', label: 'Photos to send' },
   { value: 'photos_sent', label: 'Photos sent' },
   { value: 'model_selection_requested', label: 'Model selection requested' },
-  { value: 'sample_requested', label: 'Sample requested', starts: 'Asks the sampling team for a sample' },
+  { value: 'sample_requested', label: 'Sample requested', starts: 'Offers to raise the Sample Request for the sampling team' },
   { value: 'sample_sent', label: 'Sample sent' },
-  { value: 'quotation_preparing', label: 'Quotation preparing', starts: 'Opens the quotation for the Quotation department' },
+  { value: 'quotation_preparing', label: 'Quotation preparing', starts: 'Offers to raise Create Quotation for the Quotation department' },
   { value: 'quotation_sent', label: 'Quotation sent' },
   { value: 'pricing_discussion', label: 'Pricing discussion' },
   { value: 'price_approved', label: 'Price approved' },
@@ -787,6 +787,8 @@ export const MARKETING_STATUSES = [
   { value: 'lr_copy', label: 'LR Copy' },
   /* The LR uploaded and on its way — the enquiry closes at this [server: config/handoffs.js whenResult]. */
   { value: 'lr_sent', label: 'LR Sent' },
+  /* The goods gone, the money still to come — offers Payment Collection's task [MarketingStatusSelect]. */
+  { value: 'payment_pending', label: 'Payment pending' },
   { value: 'task_closed', label: 'Task Closed' },
 ];
 

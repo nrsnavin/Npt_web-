@@ -99,3 +99,70 @@ export function DeliveryRiskPanel({ title = 'Orders at risk of missing the EDD',
     </section>
   );
 }
+
+/**
+ * The orders at risk as a side drawer on every dashboard [server: GET /production/at-risk]: hidden
+ * by default — only a slim tab with an arrow and the count sits at the right edge — and opened by a
+ * click on it, showing the orders at risk alone, worst first. Everybody sees it; a marketing person
+ * sees their own buyers'. Open or shut is remembered on this device. Nothing at risk: no tab.
+ */
+const DRAWER_KEY = 'orders-at-risk-open';
+
+export function AtRiskSide() {
+  const [data, setData] = useState(null);
+  const [open, setOpen] = useState(() => {
+    try { return window.localStorage.getItem(DRAWER_KEY) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    let live = true;
+    productionApi.atRisk().then((answer) => { if (live) setData(answer); }).catch(() => { if (live) setData({ data: [] }); });
+    return () => { live = false; };
+  }, []);
+  const toggle = () => setOpen((value) => {
+    try { window.localStorage.setItem(DRAWER_KEY, value ? '0' : '1'); } catch { /* not remembered */ }
+    return !value;
+  });
+  const rows = data?.data || [];
+  if (!rows.length) return null;
+  const worst = DELIVERY_ORDER.find((level) => rows.some((row) => row.risk?.level === level)) || 'watch';
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded="false"
+        aria-label={`Show the orders at risk (${rows.length})`}
+        title="Orders at risk"
+        className="sticky top-24 flex w-8 flex-none flex-col items-center gap-2 rounded-l-xl border border-r-0 border-line/[0.1] bg-ink-850 py-3 text-steel-300 transition hover:border-accent hover:text-accent"
+      >
+        <span aria-hidden className="text-lg leading-none">‹</span>
+        <span className={`rounded-full px-1.5 text-xs font-bold tabular-nums ${DELIVERY_TONE[worst].chip}`}>{rows.length}</span>
+        <span aria-hidden className="text-xs font-semibold tracking-wide [writing-mode:vertical-rl] rotate-180">Orders at risk</span>
+      </button>
+    );
+  }
+  return (
+    <aside aria-label="Orders at risk" className="fixed right-3 top-20 z-40 w-[19rem] max-w-[85vw] flex-none self-start shadow-modal lg:sticky lg:right-auto lg:top-24 lg:z-auto lg:shadow-none">
+      <div className="card flex max-h-[calc(100vh-7rem)] flex-col overflow-hidden">
+        <header className="flex items-center justify-between gap-2 border-b border-line/[0.08] px-3 py-2.5">
+          <h2 className="text-sm font-bold text-steel-100">Orders at risk <span className="font-normal tabular-nums text-steel-500">{rows.length}</span></h2>
+          <button type="button" onClick={toggle} aria-expanded="true" aria-label="Hide the orders at risk" title="Hide" className="rounded px-1.5 text-lg leading-none text-steel-400 hover:bg-line/[0.06] hover:text-steel-100">›</button>
+        </header>
+        <ul className="min-h-0 flex-1 divide-y divide-line/[0.06] overflow-y-auto">
+          {rows.map((row) => (
+            <li key={row.enquiry._id} className="space-y-1 px-3 py-2.5 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <Link to={`/enquiries/${row.enquiry._id}`} className="font-bold text-steel-50 hover:text-accent">{row.enquiry.number}</Link>
+                <DeliveryBadge risk={row.risk} />
+              </div>
+              <p className="truncate text-xs text-steel-300">{row.enquiry.customer || '—'} · EDD {formatDate(row.edd)}</p>
+              {row.risk?.why && <p className="text-xs text-steel-500">{row.risk.why}</p>}
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-line/[0.08] px-3 py-2 text-xs text-steel-500">From the work left on every model and the plant’s usual pace — worst first.</p>
+      </div>
+    </aside>
+  );
+}

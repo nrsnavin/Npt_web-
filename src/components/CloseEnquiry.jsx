@@ -47,7 +47,7 @@ export default function CloseEnquiry({ enquiry, onClosed, className = 'btn-secon
   );
 }
 
-function CloseEnquiryDialog({ enquiry, onClose, onClosed }) {
+export function CloseEnquiryDialog({ enquiry, onClose, onClosed }) {
   const closed = enquiry.stage === 'closed';
   const [plan, setPlan] = useState(closed ? {} : null);
   const [outcomes, setOutcomes] = useState(null);

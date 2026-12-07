@@ -31,7 +31,7 @@ import FinishingDeskList from '../components/FinishingDeskList.jsx';
 import FinishingQueueList, { TEAM_WORDS } from '../components/FinishingQueueList.jsx';
 import { EDD_CHIP, eddChipOf } from '../utils/edd.js';
 import { EDD_BANDS, PRODUCTION_FILTERS, eddBandOf, eddBands } from '../utils/productionQueue.js';
-import { DeliveryBadge, DeliveryRiskPanel, inDanger } from '../components/DeliveryRisk.jsx';
+import { AtRiskSide, DeliveryBadge, inDanger } from '../components/DeliveryRisk.jsx';
 import DispatchTable from '../components/DispatchTable.jsx';
 import DeskTables, { DESK_TABLE_KINDS, takesTable } from '../components/DeskTables.jsx';
 import PaymentsToConfirm from '../components/PaymentsToConfirm.jsx';
@@ -270,8 +270,6 @@ const readView = (department) => {
 };
 /* The desks that list enquiries — marketing's and Admin's; every other desk is its tasks alone. */
 const ENQUIRY_DESKS = ['marketing', 'management'];
-/* The desks that see the orders at risk of missing the EDD [components/DeliveryRisk.jsx]. */
-const RISK_DESKS = ['production', 'marketing', 'management'];
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -436,8 +434,6 @@ function DepartmentDesk() {
       {/* Questions for this person and answers back to the department — acted on here, on every tab. */}
       <AttentionPanel attention={data.attention} onChanged={reload} />
 
-      {/* The orders in danger of missing their EDD, where they are planned and promised: Production, Printing / Assembly, marketing, Admin. */}
-      {RISK_DESKS.includes(figures.department) && <DeliveryRiskPanel />}
 
 
       {/* A desk with only its Tasks needs no tab bar — one tab is not a choice. */}
@@ -659,6 +655,12 @@ function DepartmentDesk() {
 export default function DepartmentDashboard() {
   const { key = 'mine' } = useParams();
   const { isManagement, departments = [] } = useAuth();
-  if (key === 'mine' && (isManagement || departments.includes('marketing'))) return <OverviewDashboard />;
-  return <DepartmentDesk />;
+  const page = key === 'mine' && (isManagement || departments.includes('marketing')) ? <OverviewDashboard /> : <DepartmentDesk />;
+  /* The orders at risk, on every dashboard: a slim tab at the right edge, opened on a click [AtRiskSide]. */
+  return (
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">{page}</div>
+      <AtRiskSide />
+    </div>
+  );
 }

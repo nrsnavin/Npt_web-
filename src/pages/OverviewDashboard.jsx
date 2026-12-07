@@ -15,7 +15,6 @@ import Enquiries from './Enquiries.jsx';
 import { DashboardSkeleton, ErrorState, Modal, Notice } from '../components/ui.jsx';
 import { departmentLabel } from '../utils/pipeline.js';
 import { formatDate, formatDateTime } from '../utils/format.js';
-import { DeliveryRiskPanel } from '../components/DeliveryRisk.jsx';
 import { TeamJobsCard } from './TeamJobs.jsx';
 import CustomerName from '../components/CustomerName.jsx';
 
@@ -336,9 +335,6 @@ export default function OverviewDashboard() {
           {role}
         </span>
       </section>
-
-      {/* The orders in danger of missing marketing's EDD, worst first; a marketing person sees their own buyers' [server: deliveryRisk.service]. */}
-      <DeliveryRiskPanel />
 
       {/* The company's figures — Admin's view. A marketing person's own figures were taken off their
           dashboard: the new enquiries, the tasks and the party master below are what they work from. */}
