@@ -23,11 +23,18 @@ test('a reply shows with the task’s status beside it, and "Got it" clears it',
   assert.match(panel, /workspace\.todos\.seen\(task\._id\)/);
 });
 
-test('at the top of every dashboard, above the tabs, on every tab', () => {
+test('in the dashboard side column on every tab, shut by default behind its tab', () => {
   const page = read('pages/DepartmentDashboard.jsx');
-  assert.match(page, /<AttentionPanel attention=\{data\.attention\} onChanged=\{reload\} \/>/);
-  assert.ok(page.indexOf('<AttentionPanel') < page.indexOf('role="tablist"'), 'above the tabs');
-  assert.ok(!/tab === '[a-z]+' && <AttentionPanel/.test(page), 'not tied to one tab');
+  assert.match(page, /<AttentionSide attention=\{data\.attention\} onChanged=\{reload\} \/>/);
+  assert.ok(!/tab === '[a-z]+' && <AttentionSide/.test(page), 'not tied to one tab');
+  assert.match(page, /<SideSlot\.Provider value=\{slot\}>/);
+  assert.match(page, /<div ref=\{setSlot\}/);
+  assert.match(read('pages/OverviewDashboard.jsx'), /<AttentionSide attention=\{desk\.data\.attention\} onChanged=\{refresh\} \/>/);
+  const side = read('components/AttentionPanel.jsx');
+  assert.match(side, /<SideDrawer storageKey="needs-your-action-open" label="Needs your action" count=\{attentionCount\(attention\)\}>/);
+  assert.match(side, /<InSideColumn fallback=\{<AttentionPanel attention=\{attention\} onChanged=\{onChanged\} \/>\}>/, 'off the dashboard, in the page as before');
+  const drawer = read('components/SideDrawer.jsx');
+  assert.match(drawer, /getItem\(storageKey\) === '1'/, 'shut unless opened before on this device');
 });
 
 test('a sales order booked shows under the updates, linked to the order — beside the enquiry when there is one', () => {

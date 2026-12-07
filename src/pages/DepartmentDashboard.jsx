@@ -10,7 +10,8 @@ import TaskWorkflow from '../components/TaskWorkflow.jsx';
 import TaskEdd from '../components/TaskEdd.jsx';
 import { QuickVisitButton, VISIT_KINDS, summaryOf } from '../components/TaskVisits.jsx';
 import NeedsVisitButton, { FIELD_TASK_KINDS } from '../components/FieldVisitButton.jsx';
-import AttentionPanel from '../components/AttentionPanel.jsx';
+import { AttentionSide } from '../components/AttentionPanel.jsx';
+import { SideSlot } from '../components/SideDrawer.jsx';
 import DepartmentTaskDialog from '../components/DepartmentTaskDialog.jsx';
 import TripPlanner from '../components/TripPlanner.jsx';
 import DeliveryQueue from '../components/DeliveryQueue.jsx';
@@ -432,7 +433,7 @@ function DepartmentDesk() {
       {deskList && <DeskTabs departments={deskList} counts={deskCounts} value={deskTab} onChange={setDeskChoice} />}
 
       {/* Questions for this person and answers back to the department — acted on here, on every tab. */}
-      <AttentionPanel attention={data.attention} onChanged={reload} />
+      <AttentionSide attention={data.attention} onChanged={reload} />
 
 
 
@@ -655,12 +656,22 @@ function DepartmentDesk() {
 export default function DepartmentDashboard() {
   const { key = 'mine' } = useParams();
   const { isManagement, departments = [] } = useAuth();
+  const [slot, setSlot] = useState(null);
   const page = key === 'mine' && (isManagement || departments.includes('marketing')) ? <OverviewDashboard /> : <DepartmentDesk />;
-  /* The orders at risk, on every dashboard: a slim tab at the right edge, opened on a click [AtRiskSide]. */
+  /*
+   * The side column, on every dashboard: Needs your action and the orders at risk, each a slim tab
+   * at the right edge, opened on a click [SideDrawer]. Needs your action is loaded with the page,
+   * and reaches the column through the slot [AttentionSide].
+   */
   return (
     <div className="flex items-start gap-3">
-      <div className="min-w-0 flex-1">{page}</div>
-      <AtRiskSide />
+      <SideSlot.Provider value={slot}>
+        <div className="min-w-0 flex-1">{page}</div>
+      </SideSlot.Provider>
+      <div className="sticky top-24 flex max-h-[calc(100vh-7rem)] flex-none flex-col items-end gap-3 self-start overflow-y-auto" aria-label="Side panels">
+        <div ref={setSlot} className="flex flex-col items-end gap-3 empty:hidden" />
+        <AtRiskSide />
+      </div>
     </div>
   );
 }
