@@ -11,6 +11,8 @@ import CustomerName from './CustomerName.jsx';
  * for the sender to change before anything leaves. What they see here is what is sent.
  *
  * The email carries the PDF as an attachment; the WhatsApp message carries a link that opens it.
+ * The Excel copy of the quote goes with it, ticked by default — attached to the email, and a
+ * second document on WhatsApp [server: quotation.controller `deliverQuotation`].
  * A quote handed over in person can still just be marked sent, without a message.
  */
 function Channel({ title, on, onToggle, disabled, warning, children }) {
@@ -35,6 +37,8 @@ export default function SendQuotationForm({ quotation, onCancel, onSent, onRefus
   const [problem, setProblem] = useState(null);
   /* Sending is the end of the quotation team's task: it closes with the send unless unticked. */
   const [closeTask, setCloseTask] = useState(true);
+  /* The quote as an Excel sheet beside the PDF, laid out as the plant's 26-27 Quote tab. */
+  const [excel, setExcel] = useState(true);
 
   useEffect(() => {
     let live = true;
@@ -61,7 +65,7 @@ export default function SendQuotationForm({ quotation, onCancel, onSent, onRefus
     setBusy(true);
     setProblem(null);
     try {
-      onSent(await quotationsApi.deliver({ id: quotation._id, ...channels, closeTask }));
+      onSent(await quotationsApi.deliver({ id: quotation._id, ...channels, closeTask, excel }));
     } catch (failure) {
       setProblem(failure.message);
       /* A price refused by the approval rule moves the quote into the approval queue, so the
@@ -111,7 +115,7 @@ export default function SendQuotationForm({ quotation, onCancel, onSent, onRefus
           <textarea required className="input font-sans" rows={10} value={email.body} disabled={busy} onChange={(event) => setEmail({ ...email, body: event.target.value })} />
         </Field>
         <p className="flex items-center gap-2 text-xs text-steel-400">
-          <span aria-hidden>📎</span> {preview.attachment} is attached
+          <span aria-hidden>📎</span> {preview.attachment}{excel && preview.excelAttachment ? ` and ${preview.excelAttachment} are` : ' is'} attached
         </p>
       </Channel>
 
@@ -137,7 +141,7 @@ export default function SendQuotationForm({ quotation, onCancel, onSent, onRefus
           <textarea required className="input font-sans" rows={7} value={whatsapp.body} disabled={busy} onChange={(event) => setWhatsapp({ ...whatsapp, body: event.target.value })} />
         </Field>
         <p className="flex items-center gap-2 text-xs text-steel-400">
-          <span aria-hidden>📎</span> {preview.attachment} goes with it
+          <span aria-hidden>📎</span> {preview.attachment} goes with it{excel && preview.excelAttachment ? `, then ${preview.excelAttachment} as a second message` : ''}
         </p>
       </Channel>
 
@@ -153,6 +157,16 @@ export default function SendQuotationForm({ quotation, onCancel, onSent, onRefus
             ))}
           </ul>
         </div>
+      )}
+
+      {preview.excelAttachment && (
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line/[0.08] px-3 py-2.5 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-flame-500" checked={excel} onChange={(event) => setExcel(event.target.checked)} />
+          <span>
+            <span className="font-semibold text-steel-100">Send the Excel copy too</span>
+            <span className="block text-xs text-steel-400">The same quote as an Excel sheet ({preview.excelAttachment}), with the model photos — for buyers who work in Excel. Untick to send the PDF alone.</span>
+          </span>
+        </label>
       )}
 
       <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line/[0.08] px-3 py-2.5 text-sm">

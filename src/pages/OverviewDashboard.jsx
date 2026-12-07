@@ -4,7 +4,7 @@ import { buyerCards as buyerCardsApi, customers as customersApi, departments as 
 import { useAuth } from '../context/AuthContext.jsx';
 import { useRecord } from '../hooks/useRecords.js';
 import { usePhotoDrafts } from '../hooks/usePhotoDrafts.js';
-import AttentionPanel from '../components/AttentionPanel.jsx';
+import { AttentionSide } from '../components/AttentionPanel.jsx';
 import CustomerPanel from '../components/CustomerPanel.jsx';
 import EnquiryPanel from '../components/EnquiryPanel.jsx';
 import DepartmentTasksBoard from '../components/DepartmentTasksBoard.jsx';
@@ -347,7 +347,7 @@ export default function OverviewDashboard() {
         </div>
       )}
 
-      {desk.data && <AttentionPanel attention={desk.data.attention} onChanged={refresh} />}
+      {desk.data && <AttentionSide attention={desk.data.attention} onChanged={refresh} />}
 
       <section className="card space-y-3 p-4 sm:p-5" aria-label="New Enquiries">
         <div className="flex flex-wrap items-center justify-between gap-2">

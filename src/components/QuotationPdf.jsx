@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { Modal, Notice, Spinner } from './ui.jsx';
 import SendQuotationForm from './SendQuotationForm.jsx';
 import { deliveryLines } from '../utils/quoteSend.js';
+import QuoteExcelButton from './QuoteExcelButton.jsx';
 
 /**
  * The quotation as the customer will see it [BLUEPRINT §10].
@@ -206,6 +207,7 @@ export default function QuotationPdf({ quotation, open, onClose, onSent, compose
               <button type="button" className="btn-secondary" onClick={download}>
                 Download PDF
               </button>
+              <QuoteExcelButton quotation={quotation} />
               {maySend && (
                 <button
                   type="button"

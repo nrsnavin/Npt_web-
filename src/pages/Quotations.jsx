@@ -10,6 +10,7 @@ import StagePipeline from '../components/StagePipeline.jsx';
 import QuotationPdf from '../components/QuotationPdf.jsx';
 import { SortHeader, useSort } from '../components/SortHeader.jsx';
 import QuoteNumbering from '../components/QuoteNumbering.jsx';
+import CostingRegisterExport from '../components/CostingRegisterExport.jsx';
 import QuoteBuilder from '../components/QuoteBuilder.jsx';
 import { CustomerSelect, EnquirySelect, MouldSelect } from '../components/pickers.jsx';
 import { formatCompactCurrency, formatCurrency, formatDate, formatNumber, humanise } from '../utils/format.js';
@@ -695,6 +696,8 @@ export default function Quotations() {
             <button type="button" className="btn-secondary" onClick={() => setNumbering(true)}>
               Numbering
             </button>
+            {/* The cost base, line by line: Admin and the Quotation department only. */}
+            {canWrite('pricing') && <CostingRegisterExport />}
             {mayWrite && (
               <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
                 + New quotation

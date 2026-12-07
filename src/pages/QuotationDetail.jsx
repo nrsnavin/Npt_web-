@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { Badge, ErrorState, Modal, Notice, PageHeader, Section, Spinner } from '../components/ui.jsx';
 import OrderFromQuotation from '../components/OrderFromQuotation.jsx';
 import QuotationPdf from '../components/QuotationPdf.jsx';
+import QuoteExcelButton from '../components/QuoteExcelButton.jsx';
 import CostingSheetForm from '../components/CostingSheetForm.jsx';
 import QuoteBuilder from '../components/QuoteBuilder.jsx';
 import PricingDecision from '../components/PricingDecision.jsx';
@@ -229,6 +230,7 @@ export default function QuotationDetail() {
             <button type="button" className="btn-secondary" onClick={() => { setComposing(false); setShowingPdf(true); }}>
               Document
             </button>
+            <QuoteExcelButton quotation={quotation} label="Excel" />
             {mayQuote && !closed && !quotation.sentAt && (
               <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>Edit</button>
             )}
