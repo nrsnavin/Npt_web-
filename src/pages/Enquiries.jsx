@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { walkFrom } from '../components/EnquiryWalk.jsx';
 import { useForm } from 'react-hook-form';
 import { downloads, enquiries as enquiriesApi } from '../api/endpoints.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -43,15 +44,21 @@ const idle = async () => ({ data: [], pagination: null });
 export default function Enquiries({ embedded = false }) {
   const { canWrite, opensCustomer } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const location = useLocation();
+  /* Back from an enquiry's "Back to list": the list as it was left — search, view, stage, page, sort, scroll [EnquiryWalk]. */
+  const restore = location.state?.restore || null;
+  const [search, setSearch] = useState(() => restore?.search || '');
+  const [status, setStatus] = useState(() => restore?.status || '');
   /* Marketing's own status — the "Current Marketing Status" on each enquiry. Opens on the one a
      link asks for (the dashboard's "New Enquiries — View all"), and on Due now for "Due today". */
-  const [marketing, setMarketing] = useState(() => searchParams.get('marketingStatus') || '');
-  const [view, setView] = useState(() => (['open', 'due', 'closed', 'all'].includes(searchParams.get('view')) ? searchParams.get('view') : 'open'));
+  const [marketing, setMarketing] = useState(() => restore?.marketing ?? (searchParams.get('marketingStatus') || ''));
+  const [view, setView] = useState(() => restore?.view || (['open', 'due', 'closed', 'all'].includes(searchParams.get('view')) ? searchParams.get('view') : 'open'));
   const [mode, setMode] = useViewMode('enquiries');
-  const [page, setPage] = useState(1);
-  const { sort, toggle } = useSort();
+  const [page, setPage] = useState(() => restore?.page || 1);
+  const { sort, toggle, setSort } = useSort();
+  useEffect(() => {
+    if (restore?.sort) setSort(restore.sort);
+  }, [restore, setSort]);
 
   /* Back to page one on every sort. Re-ordering a long register while staying on page seven
      lands the reader in the middle of an ordering they have not seen the top of. */
@@ -126,6 +133,27 @@ export default function Enquiries({ embedded = false }) {
   );
 
   const mayWrite = canWrite('enquiries');
+
+  /* Back at the list: where the reader was on it, once the rows are drawn. */
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current || !restore?.scroll || loading || !data?.length) return;
+    scrolled.current = true;
+    window.scrollTo({ top: restore.scroll });
+  }, [restore, loading, data]);
+
+  /*
+   * What a row hands its enquiry page: this list's query (so Previous / Next walk the same list),
+   * the row's place in it, and the way back to it as it is now.
+   */
+  const walkTo = (index) => walkFrom({
+    params: { ...filters, sort: sort || undefined },
+    position: (page - 1) * 25 + index + 1,
+    back: {
+      path: `${location.pathname}${location.search}`,
+      restore: { search, status, marketing, view, page, sort, scroll: window.scrollY },
+    },
+  });
 
   const change = (setter) => (value) => {
     setter(value);
@@ -372,11 +400,11 @@ export default function Enquiries({ embedded = false }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/[0.04]">
-                  {data.map((enquiry) => {
+                  {data.map((enquiry, index) => {
                     return (
                       <tr key={enquiry._id} className="row-hover">
                         <td className="px-1.5 py-3.5">
-                          <Link to={`/enquiries/${enquiry._id}`} className="whitespace-nowrap font-semibold text-steel-100 hover:text-accent">
+                          <Link to={`/enquiries/${enquiry._id}`} state={walkTo(index)} className="whitespace-nowrap font-semibold text-steel-100 hover:text-accent">
                             {enquiry.number}
                           </Link>
                           <p className="text-xs text-steel-400">{formatDate(enquiry.enquiryDate)}</p>

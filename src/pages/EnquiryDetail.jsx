@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import SampleLog from '../components/SampleLog.jsx';
 import SampleHandOverForm from '../components/SampleHandOverForm.jsx';
 import AuthedImage from '../components/AuthedImage.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import EnquiryWalk, { useUnsavedTyping } from '../components/EnquiryWalk.jsx';
 import { useForm } from 'react-hook-form';
 import {
   enquiries as enquiriesApi, handoffs as handoffsApi, quotations as quotationsApi,
@@ -600,10 +601,21 @@ function EnquiryCommercials({ enquiryId, canSeeQuotes }) {
   );
 }
 
+/*
+ * One page per enquiry: Previous / Next opens another on the same route, and keyed by its id the
+ * page starts fresh — no half-typed note or open dialog carried from the last one.
+ */
 export default function EnquiryDetail() {
   const { id } = useParams();
+  return <EnquiryPage key={id} id={id} />;
+}
+
+function EnquiryPage({ id }) {
   const { canRead, canWrite, user, isAdmin, opensCustomer } = useAuth();
   const navigate = useNavigate();
+  /* What is typed here and not saved, asked about before Previous / Next / Back to list leaves it. */
+  const pageRef = useRef(null);
+  const unsaved = useUnsavedTyping(pageRef);
   const [movingStage, setMovingStage] = useState(false);
   const [promoting, setPromoting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -647,7 +659,9 @@ export default function EnquiryDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-6xl" ref={pageRef}>
+      {/* Previous / Next through the list it was opened from, and back to that list. */}
+      {mayReadEnquiries && <EnquiryWalk id={enquiry._id} unsaved={unsaved} />}
       <PageHeader
         title={enquiry.number}
         subtitle={
