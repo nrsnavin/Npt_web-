@@ -272,7 +272,7 @@ test('every hanger starts with a hook, at the register’s price or nothing, cha
   const changed = costOf({ ...blankItem(), mould: 'm1', figures: typed({ hookCost: '0.5' }) }, { tool: { consumptionPerPieceGrams: 20, hookCost: 0.35 }, resin: { ratePerKg: 100 } });
   assert.equal(changed.hookCost, 0.5, 'and changeable');
   /* The tile writes the register’s figure in, rather than greying it as a placeholder. */
-  assert.match(read('components/QuoteBuilder.jsx'), /label="Hook cost" value=\{item\.figures\.hookCost === '' \? reg\('hookCost'\) : item\.figures\.hookCost\}/);
+  assert.match(read('components/QuoteBuilder.jsx'), /label=\{`Hook cost on item \$\{n\}`\} value=\{item\.figures\.hookCost === '' \? reg\('hookCost'\) : item\.figures\.hookCost\}/);
 });
 
 test('a bought-in piece the supplier has not priced is costed from the trading master’s build-up', () => {
@@ -327,7 +327,7 @@ test('one model list for both masters: the pick sets the type and clears the oth
   assert.match(builder, /onChange=\{\(ref\) => onChange\(modelPicked\(item, ref\)\)\}/);
   assert.doesNotMatch(builder, /MouldSelect|loadTradedItems/);
   /* A trade line: the making cost tiles above, the inward price and what the supplier keeps beneath them. */
-  assert.match(builder, /\{seesCost && trade && \(\s*<div[^>]*data-trade-price>/);
+  assert.match(builder, /\{open && seesCost && trade && \(\s*<div[^>]*data-trade-price>/);
   assert.match(builder, /<EditTile label="Inward price" value=\{item\.figures\.inwardPrice\}/);
   assert.match(builder, /<Tile\s+label="Supplier keeps"/);
   assert.match(builder, /<Tile label="Making \+ 10%" value=\{rupees\(cost\.makeAt\[0\]\[1\]\)\} \/>/);

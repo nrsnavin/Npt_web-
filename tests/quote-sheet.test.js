@@ -1,0 +1,50 @@
+/**
+ * The quote preparation form as a spreadsheet, after the plant's Entry sheet: column letters,
+ * one row per model with dropdown cells, the cost columns and their worked-out cells, the
+ * 10 / 15 / 20% cells that set the rate, and Enter moving down a column.
+ *
+ *   node --test tests/quote-sheet.test.js
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+const sheet = read('components/QuoteBuilder.jsx');
+
+test('the Entry sheet’s columns, cost ones only for whoever sees costing', () => {
+  for (const label of ['Hanger model', 'Trade / Manufacture', 'Material', 'Colour', 'Printing', 'Hook', 'Clips', 'Quoted rate ₹', 'Min. pcs', "Buyer's model no."]) {
+    assert.ok(sheet.includes(`label: '${label}'`) || sheet.includes(`label: "${label}"`), label);
+  }
+  for (const label of ['Gram', '₹ / kg', 'Sub total', 'Job work', 'Hook ₹', 'Clips ₹', 'Print ₹', 'Packing ₹', 'Misc ₹', 'Inward ₹', 'Net Total', '10%', '15%', '20%']) {
+    assert.ok(sheet.includes(`label: '${label}'`), label);
+  }
+  assert.match(sheet, /\.\.\.\(seesCost \? COST_COLUMNS : \[\]\)/, 'marketing never sees a cost column');
+  assert.match(sheet, /\{at === 0 \? '' : columnLetter\(at - 1\)\}/, 'A, B, C… along the top');
+});
+
+test('dropdown cells: model, type, material, printing, hook and clips; the head’s terms too', () => {
+  assert.match(sheet, /<MasterModelSelect[\s\S]*?inputClassName="xl-cell"/);
+  assert.match(sheet, /<MaterialSelect value=\{item\.materialRef\}[^>]*inputClassName="xl-cell"/);
+  assert.match(sheet, /<option value=\{OFF\}>Not in price<\/option>/, 'hook and clips: out of the price by the dropdown');
+  assert.match(sheet, /value === OFF \? tick\(item, flag, false\) : tick\(pick\(item, key, value\), flag, true\)/);
+  assert.match(sheet, /<select className="xl-cell" value=\{terms\.paymentTerms\}/);
+  assert.match(sheet, /<select className="xl-cell" value=\{terms\.deliveryTerms\}/);
+  assert.match(sheet, /<CustomerSelect[\s\S]*?inputClassName="xl-cell" aria-label="Customer"/);
+  assert.match(read('components/Combobox.jsx'), /className=\{inputClassName\}/);
+});
+
+test('worked-out cells, a typed figure winning, and a tier click setting the rate', () => {
+  assert.match(sheet, /sub: <div className="xl-calc"/);
+  assert.match(sheet, /net: <div className="xl-calc font-bold/);
+  assert.match(sheet, /placeholder=\{reg\('jobWorkCost'\)\} onChange=\{figure\('jobWorkCost'\)\}/, 'blank shows the master’s figure; typed wins');
+  assert.match(sheet, /onClick=\{\(\) => set\('unitPrice'\)\(price\.toFixed\(2\)\)\}/);
+  assert.match(sheet, /<TickCostCell label="Packing" checked=\{item\.withPacking\}/);
+});
+
+test('Enter moves down the column, Shift+Enter up, and never submits from the sheet', () => {
+  assert.match(sheet, /onKeyDown=\{moveInSheet\}/);
+  assert.match(sheet, /event\.preventDefault\(\);\s*const sheet = row\.closest\('tbody'\)/);
+  assert.match(sheet, /rows\.indexOf\(row\) \+ \(event\.shiftKey \? -1 : 1\)/);
+  assert.match(read('index.css'), /\.xl-cell \{[\s\S]*focus:ring-success-500/, 'the green outline on the cell being typed in');
+});

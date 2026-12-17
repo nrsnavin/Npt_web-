@@ -199,6 +199,33 @@
     text-shadow: var(--customer-glow);
   }
 
+  /*
+   * The quote preparation sheet [components/QuoteBuilder.jsx]: a spreadsheet — gridlines, a
+   * borderless box filling each cell, the cell outlined in green while it is being typed in, as
+   * Excel does; worked-out cells grey and right-aligned, like a formula column.
+   */
+  .xl-cell {
+    @apply h-9 w-full min-w-0 bg-transparent px-2 text-sm text-steel-50 outline-none
+      placeholder:text-steel-500 focus:ring-2 focus:ring-inset focus:ring-success-500
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  select.xl-cell {
+    @apply pr-6;
+  }
+  select.xl-cell option {
+    background-color: var(--field-bg);
+  }
+  .xl-num {
+    @apply text-right tabular-nums;
+  }
+  .xl-calc {
+    @apply flex h-9 items-center justify-end whitespace-nowrap bg-line/[0.05] px-2 text-right text-sm tabular-nums text-steel-200;
+  }
+  .xl-grid td,
+  .xl-grid th {
+    @apply border border-line/[0.16] p-0;
+  }
+
   .input:hover:not(:disabled):not(:focus) {
     border-color: var(--field-border-hover);
   }

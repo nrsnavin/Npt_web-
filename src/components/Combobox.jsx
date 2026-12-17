@@ -49,6 +49,8 @@ export default function Combobox({
    * would show the prompt, as if nothing were chosen.
    */
   fallbackLabel,
+  /** The box's own class — a sheet cell [QuoteBuilder] draws it borderless, as a spreadsheet does. */
+  inputClassName = 'input',
   'aria-label': ariaLabel,
 }) {
   const [open, setOpen] = useState(false);
@@ -217,7 +219,7 @@ export default function Combobox({
       <input
         ref={input}
         type="text"
-        className="input"
+        className={inputClassName}
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}

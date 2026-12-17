@@ -663,6 +663,8 @@ export const enquiries = {
   owners: () => api.get('/enquiries/owners').then(unwrap),
   list: (params) => api.get('/enquiries', { params }).then(listed),
   get: (id) => api.get(`/enquiries/${id}`).then(unwrap),
+  /** Previous and next in the list it was opened from (that list's filters and sort), and where it stands. */
+  neighbours: (id, params) => api.get(`/enquiries/${id}/neighbours`, { params, feedback: false }).then(unwrap),
   /** Admin: what deleting the enquiry would take — its tasks, samples, quotations — and what stops it. */
   deletion: (id) => api.get(`/enquiries/${id}/deletion`).then(unwrap),
   /** Admin: what closing the enquiry would close — its open tasks, money cases kept open, samples stopped. */
