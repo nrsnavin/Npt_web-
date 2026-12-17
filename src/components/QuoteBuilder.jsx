@@ -490,6 +490,60 @@ function moveInSheet(event) {
   next?.querySelector(`td[data-col="${cell.dataset.col}"] input:not([type=checkbox]), td[data-col="${cell.dataset.col}"] select`)?.focus();
 }
 
+/**
+ * A term picked off its list, or typed: "Other…" turns the cell into a box for a term the list
+ * does not have (a buyer's own payment terms), and "List" turns it back. A saved term not on the
+ * list opens as typed.
+ */
+const OTHER = '__other';
+export function TermCell({ label, value, choices, onChange, disabled }) {
+  const [typing, setTyping] = useState(() => Boolean(value) && !choices.includes(value));
+  const box = useRef(null);
+  if (typing) {
+    return (
+      <div className="flex items-center">
+        <input
+          ref={box}
+          className="xl-cell"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          disabled={disabled}
+          placeholder={`Type the ${label.toLowerCase()}`}
+          aria-label={label}
+        />
+        {!disabled && (
+          <button
+            type="button"
+            className="mr-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold text-steel-400 hover:bg-line/[0.08] hover:text-steel-100"
+            onClick={() => { setTyping(false); onChange(choices.includes(value) ? value : choices[0] || ''); }}
+            title="Pick from the list instead"
+          >
+            List
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <select
+      className="xl-cell"
+      value={value}
+      disabled={disabled}
+      aria-label={label}
+      onChange={(event) => {
+        if (event.target.value !== OTHER) { onChange(event.target.value); return; }
+        setTyping(true);
+        onChange('');
+        requestAnimationFrame(() => box.current?.focus());
+      }}
+    >
+      {!value && <option value="">Choose…</option>}
+      {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+      <option value={OTHER}>Other… (type it)</option>
+    </select>
+  );
+}
+
 /** A label cell and its value cell in the sheet's head — the blue caption the plant's sheet uses. */
 function HeadCell({ label, children, wide = false }) {
   return (
@@ -724,8 +778,7 @@ export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: gi
   }
 
   const columns = sheetColumns(seesCost);
-  const paymentChoices = PAYMENT_TERMS.includes(terms.paymentTerms) || !terms.paymentTerms ? PAYMENT_TERMS : [terms.paymentTerms, ...PAYMENT_TERMS];
-  const deliveryChoices = DELIVERY_TERMS.includes(terms.deliveryTerms) || !terms.deliveryTerms ? DELIVERY_TERMS : [terms.deliveryTerms, ...DELIVERY_TERMS];
+  const setTermTo = (key) => (value) => setTerms((current) => ({ ...current, [key]: value }));
 
   return (
     <form onSubmit={submit} className="-mr-2 flex min-h-0 flex-1 flex-col overflow-y-auto pr-2 lg:mr-0 lg:overflow-hidden lg:pr-0">
@@ -758,16 +811,10 @@ export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: gi
             </tr>
             <tr>
               <HeadCell label="Payment terms" wide>
-                <select className="xl-cell" value={terms.paymentTerms} onChange={setTerm('paymentTerms')} disabled={sent} aria-label="Payment terms">
-                  {!terms.paymentTerms && <option value="">Choose…</option>}
-                  {paymentChoices.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
+                <TermCell label="Payment terms" value={terms.paymentTerms} choices={PAYMENT_TERMS} onChange={setTermTo('paymentTerms')} disabled={sent} />
               </HeadCell>
               <HeadCell label="Delivery terms">
-                <select className="xl-cell" value={terms.deliveryTerms} onChange={setTerm('deliveryTerms')} disabled={sent} aria-label="Delivery terms">
-                  {!terms.deliveryTerms && <option value="">Choose…</option>}
-                  {deliveryChoices.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
+                <TermCell label="Delivery terms" value={terms.deliveryTerms} choices={DELIVERY_TERMS} onChange={setTermTo('deliveryTerms')} disabled={sent} />
               </HeadCell>
               {seesCost ? (
                 <HeadCell label="Mark-up">
