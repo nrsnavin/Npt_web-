@@ -13,21 +13,14 @@ import { SortHeader, useSort } from '../components/SortHeader.jsx';
 import SampleRequestForm from '../components/SampleRequestForm.jsx';
 import ViewSwitch from '../components/ViewSwitch.jsx';
 import { useViewMode } from '../hooks/useBoard.js';
-import { formatDate, formatNumber, plural } from '../utils/format.js';
+import { formatNumber, plural } from '../utils/format.js';
 import {
-  HANGER_CATEGORIES, MATERIALS, SAMPLE_HANDOVERS, SAMPLE_PURPOSES, SAMPLE_STAGES, followUpState, numeric,
+  HANGER_CATEGORIES, MATERIALS, SAMPLE_HANDOVERS, SAMPLE_PURPOSES, SAMPLE_STAGES, numeric,
   optionLabel, sampleStageLabel, text,
 } from '../utils/pipeline.js';
 import useOpenFromLink from '../hooks/useOpenFromLink.js';
 import { TaskPdfChips, idOf, useTaskPdfs } from '../components/TaskPdfs.jsx';
 import CustomerName from '../components/CustomerName.jsx';
-
-const TONE_TEXT = {
-  danger: 'text-danger-400',
-  warn: 'text-warn-400',
-  info: 'text-aqua-300',
-  neutral: 'text-steel-400',
-};
 
 /**
  * The bench: where every request is, and how much of it is late.
@@ -104,8 +97,8 @@ export default function Samples() {
   /*
    * Back to page one on every sort — and note that sorting this register deliberately drops its
    * late-first grouping. The server groups late requests above the rest and orders within each
-   * band; naming a column asks for that column, plainly, which is what somebody clicking
-   * "Required by" means. Clicking a third time clears the sort and the grouping comes back.
+   * band; naming a column asks for that column, plainly. Clicking a third time clears the sort and
+   * the grouping comes back. (No Required by column: a sample request no longer asks for a date.)
    */
   const sortBy = (field) => {
     toggle(field);
@@ -279,14 +272,12 @@ export default function Samples() {
                     */}
                     <SortHeader field="modelNumber" label="Model" sort={sort} onToggle={sortBy} />
                     <SortHeader field="quantity" label="Qty" sort={sort} onToggle={sortBy} align="right" />
-                    <SortHeader field="requiredDate" label="Required by" sort={sort} onToggle={sortBy} />
                     <th className="px-3 py-3">With</th>
                     <SortHeader field="status" label="Stage" sort={sort} onToggle={sortBy} className="w-[15rem]" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/[0.04]">
                   {data.map((sample) => {
-                    const due = followUpState(sample.requiredDate);
                     const idle = stalled.get(sample._id);
                     /*
                      * Late rows are tinted, because they are now a *run* at the top rather than
@@ -353,12 +344,6 @@ export default function Samples() {
                         </td>
                         <td className="whitespace-nowrap px-3 py-3.5 text-right tabular-nums text-steel-200">
                           {formatNumber(sample.quantity)}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3.5">
-                          <p className="text-steel-300">{formatDate(sample.requiredDate)}</p>
-                          {due && sample.isOverdue && (
-                            <p className={`text-xs ${TONE_TEXT[due.tone]}`}>{due.text}</p>
-                          )}
                         </td>
                         <td className="px-3 py-3.5 text-steel-300">
                           {sample.assignedTo?.name || (

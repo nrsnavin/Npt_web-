@@ -221,8 +221,6 @@ export const workspace = {
    */
   review: {
     read: (params) => api.get('/workspace/review', { params }).then((response) => response.data),
-    /** Handing one finding to the department that can clear it. A task, raised by the presser. */
-    raise: (payload) => api.post('/workspace/review/raise', payload).then(unwrap),
   },
   notes: {
     list: () => api.get('/workspace/notes').then(unwrap),

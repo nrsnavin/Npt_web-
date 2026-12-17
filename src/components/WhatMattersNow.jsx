@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { workspace } from '../api/endpoints.js';
 import { Notice } from './ui.jsx';
-import { failureMessage } from '../api/failure.js';
 import { departmentLabel } from '../utils/pipeline.js';
 import { plural } from '../utils/format.js';
 
@@ -26,9 +25,9 @@ import { plural } from '../utils/format.js';
  * because a ranking nobody can attribute is one nobody can argue with — and most days, with no
  * API key configured, it is the plant's own arithmetic doing the ordering.
  *
- * **Nothing is raised without a press.** Each row offers "Raise to despatch"; a person decides.
- * Six sweeps already write to real queues, and a seventh writing on a model's judgement is how
- * a queue becomes something people stop reading.
+ * **Nothing is raised from it.** It reads; it never writes a to-do, not even by a press — the app
+ * raises no to-dos of its own [server: services/task.service.js]. Each row links to the record,
+ * where the work is done.
  *
  * **What was left out is still reachable.** The ranked few lead; the rest are one press away, so
  * somebody can see that the review skipped something. That is the only way a ranking can be
@@ -42,7 +41,7 @@ const band = (severity) => {
   return { label: 'This week', tone: 'text-steel-400' };
 };
 
-function Finding({ finding, why, rank, onRaise, busy, raised, refused }) {
+function Finding({ finding, why, rank }) {
   const urgency = band(finding.severity);
 
   return (
@@ -89,35 +88,7 @@ function Finding({ finding, why, rank, onRaise, busy, raised, refused }) {
                 Open it
               </Link>
             )}
-
-            {raised ? (
-              <span className="ml-auto font-semibold text-success-400">
-                On the {departmentLabel(finding.department).toLowerCase()} queue
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="row-action ml-auto"
-                disabled={busy}
-                onClick={() => onRaise(finding)}
-              >
-                {busy ? 'Raising…' : `Raise to ${departmentLabel(finding.department).toLowerCase()}`}
-              </button>
-            )}
           </div>
-
-          {/*
-            Why this row's press did not work, on this row.
-
-            It used to replace the whole panel with "Could not work out what matters — …", which
-            was wrong about both halves: the brief had been worked out fine and was on screen, and
-            the commonest reason to land here is the least alarming one — somebody filed the last
-            POD while this was open, so the problem is *gone*. Losing eleven problems to a message
-            saying one of them no longer exists is the worst possible trade.
-          */}
-          {refused && (
-            <p className="mt-2 text-xs leading-relaxed text-warn-400">{refused}</p>
-          )}
         </div>
       </div>
     </li>
@@ -128,9 +99,6 @@ export default function WhatMattersNow() {
   const [review, setReview] = useState(null);
   const [meta, setMeta] = useState({});
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(null);
-  const [raised, setRaised] = useState({});
-  const [refused, setRefused] = useState({});
   const [showRest, setShowRest] = useState(false);
 
   const load = useCallback(async () => {
@@ -152,24 +120,6 @@ export default function WhatMattersNow() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const raise = async (finding) => {
-    setBusy(finding.id);
-    setRefused((current) => ({ ...current, [finding.id]: null }));
-    try {
-      await workspace.review.raise({ kind: finding.kind, department: finding.department });
-      /* Marked in place rather than removed: the problem has not gone away, it is now somebody's
-         job. Taking the row off would read as "fixed", which it is not. */
-      setRaised((current) => ({ ...current, [finding.id]: true }));
-    } catch (failure) {
-      /* On the row, not over the panel. The server's own sentence, because it is written to say
-         what to do about it — "it cleared between the brief and this press", or which department
-         this one belongs to and who can hand it to them. */
-      setRefused((current) => ({ ...current, [finding.id]: failureMessage(failure) }));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   if (error) {
     return (
@@ -217,10 +167,6 @@ export default function WhatMattersNow() {
               finding={pick.finding}
               why={pick.why}
               rank={index + 1}
-              onRaise={raise}
-              busy={busy === pick.id}
-              raised={raised[pick.id]}
-              refused={refused[pick.id]}
             />
           ))}
         </ul>
@@ -251,10 +197,6 @@ export default function WhatMattersNow() {
                     key={finding.id}
                     finding={finding}
                     rank={null}
-                    onRaise={raise}
-                    busy={busy === finding.id}
-                    raised={raised[finding.id]}
-                    refused={refused[finding.id]}
                   />
                 ))}
               </ul>

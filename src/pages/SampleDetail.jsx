@@ -23,18 +23,11 @@ import {
   CLOSED_SAMPLE_STAGES, HANGER_CATEGORIES, MATERIALS, MESSAGE_CHANNELS, MESSAGE_EVENTS,
   BACKWARD_REASON_MIN, NOTIFIABLE_STAGES,
   SAMPLE_HANDOVERS, SAMPLE_PURPOSES, SAMPLE_STAGE_HINTS, SAMPLE_STAGE_RANK, SKIP_REASONS,
-  WITH_CUSTOMER_STAGES, followUpState, isBackwardSampleMove, numeric, optionLabel,
+  WITH_CUSTOMER_STAGES, isBackwardSampleMove, numeric, optionLabel,
   sampleMovesFrom, sampleStageLabel, text,
 } from '../utils/pipeline.js';
 import { TaskPdfList, idOf, useTaskPdfs } from '../components/TaskPdfs.jsx';
 import CustomerName from '../components/CustomerName.jsx';
-
-const TONE_TEXT = {
-  danger: 'text-danger-400',
-  warn: 'text-warn-400',
-  info: 'text-aqua-300',
-  neutral: 'text-steel-400',
-};
 
 /**
  * The one move that needs telling something first — dispatching, going back, or cancelling.
@@ -1452,7 +1445,6 @@ export default function SampleDetail() {
    */
   const bag = sample.items?.length ? sample.items : [sample];
   const withCustomer = WITH_CUSTOMER_STAGES.includes(sample.status);
-  const due = followUpState(sample.requiredDate);
   /*
    * The marketing person putting it in the buyer's hands: one taken from the rack, or one the
    * bench has ready that they carry rather than courier. A collection is Reception's, on its task.
@@ -1802,20 +1794,6 @@ export default function SampleDetail() {
             <BuyerContactCard enquiry={{ ...(sample.enquiry || {}), customer: sample.customer }} canConvert={false} />
           )}
 
-          <Section title="Due">
-            {closed ? (
-              <p className="text-sm text-steel-500">This request is settled.</p>
-            ) : (
-              <>
-                <p className="text-sm text-steel-100">{formatDate(sample.requiredDate)}</p>
-                {due && (
-                  <p className={`mt-1 text-xs font-semibold ${TONE_TEXT[sample.isOverdue ? 'danger' : due.tone]}`}>
-                    {sample.isOverdue ? due.text : withCustomer ? 'With the customer' : due.text}
-                  </p>
-                )}
-              </>
-            )}
-          </Section>
 
           <Section title="Who">
             <Facts
