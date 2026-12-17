@@ -28,8 +28,10 @@ test('dropdown cells: model, type, material, printing, hook and clips; the headâ
   assert.match(sheet, /<MaterialSelect value=\{item\.materialRef\}[^>]*inputClassName="xl-cell"/);
   assert.match(sheet, /<option value=\{OFF\}>Not in price<\/option>/, 'hook and clips: out of the price by the dropdown');
   assert.match(sheet, /value === OFF \? tick\(item, flag, false\) : tick\(pick\(item, key, value\), flag, true\)/);
-  assert.match(sheet, /<select className="xl-cell" value=\{terms\.paymentTerms\}/);
-  assert.match(sheet, /<select className="xl-cell" value=\{terms\.deliveryTerms\}/);
+  assert.match(sheet, /<TermCell label="Payment terms" value=\{terms\.paymentTerms\} choices=\{PAYMENT_TERMS\}/);
+  assert.match(sheet, /<TermCell label="Delivery terms" value=\{terms\.deliveryTerms\} choices=\{DELIVERY_TERMS\}/);
+  assert.match(sheet, /<option value=\{OTHER\}>Otherâ€¦ \(type it\)<\/option>/, 'a term the list does not have can be typed');
+  assert.match(sheet, /useState\(\(\) => Boolean\(value\) && !choices\.includes\(value\)\)/, 'a saved term off the list opens as typed');
   assert.match(sheet, /<CustomerSelect[\s\S]*?inputClassName="xl-cell" aria-label="Customer"/);
   assert.match(read('components/Combobox.jsx'), /className=\{inputClassName\}/);
 });
