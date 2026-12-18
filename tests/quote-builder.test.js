@@ -327,7 +327,7 @@ test('one model list for both masters: the pick sets the type and clears the oth
   assert.match(builder, /onChange=\{\(ref\) => onChange\(modelPicked\(item, ref\)\)\}/);
   assert.doesNotMatch(builder, /MouldSelect|loadTradedItems/);
   /* A trade line: the making cost tiles above, the inward price and what the supplier keeps beneath them. */
-  assert.match(builder, /\{open && seesCost && trade && \(\s*<div[^>]*data-trade-price>/);
+  assert.match(builder, /\{seesCost && trade && \(\s*<div[^>]*data-trade-price>/);
   assert.match(builder, /<EditTile label="Inward price" value=\{item\.figures\.inwardPrice\}/);
   assert.match(builder, /<Tile\s+label="Supplier keeps"/);
   assert.match(builder, /<Tile label="Making \+ 10%" value=\{rupees\(cost\.makeAt\[0\]\[1\]\)\} \/>/);

@@ -50,3 +50,17 @@ test('Enter moves down the column, Shift+Enter up, and never submits from the sh
   assert.match(sheet, /rows\.indexOf\(row\) \+ \(event\.shiftKey \? -1 : 1\)/);
   assert.match(read('index.css'), /\.xl-cell \{[\s\S]*focus:ring-success-500/, 'the green outline on the cell being typed in');
 });
+
+test('on a phone or small tablet: cards per item, stacked fields, costing folded, Save pinned', () => {
+  assert.match(sheet, /export const SHEET_MIN_WIDTH = '\(min-width: 1024px\)';/);
+  assert.match(sheet, /const wide = useWide\(\);/);
+  assert.match(sheet, /\{wide \? \(/, 'the spreadsheet only where it fits');
+  assert.match(sheet, /layout="card"/);
+  assert.match(sheet, /if \(layout === 'card'\) \{/);
+  assert.match(sheet, /const \[costOpen, setCostOpen\] = useState\(false\);/, 'costing folded by default');
+  assert.match(sheet, /Net Total <b className="text-steel-50">\{cost\.base \? rupees\(cost\.base\) : '—'\}<\/b>/, 'Net Total showing while folded');
+  assert.match(sheet, /\{tiers\.map\(\(\[percent\]\) => <CardField key=\{percent\}/, '10 / 15 / 20% always in reach');
+  assert.match(sheet, /'sticky bottom-0 z-10/, 'Create quotation pinned to the foot');
+  assert.match(sheet, /\[&_\.xl-cell\]:text-base/, '16 px text, so an iPhone does not zoom on a tap');
+  assert.match(sheet, /function SheetFields\(\{ wide, rows \}\)/, 'head and foot stack as labelled boxes');
+});
