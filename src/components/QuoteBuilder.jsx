@@ -225,7 +225,7 @@ export const columnLetter = (index) => {
  * goes out at — and under it, when opened, what the row has no column for: earlier quotes, the
  * floor, the paise nudges, the supplier's side of a trade piece and the product details.
  */
-function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup, seesCost, registers, parts, editing, sent, onDetailed, columns }) {
+function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup, seesCost, registers, parts, editing, sent, onDetailed, columns, layout = 'row' }) {
   const trade = item.procurement === TRADE;
   const tool = trade ? undefined : registers.mould(item.mould);
   const traded = trade ? registers.traded(item.tradedItem) : undefined;
@@ -236,6 +236,8 @@ function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup
   const cost = costOf(item, { tool, resin, hook, clip, print, traded });
   const suggested = suggestedPrice(cost.exactBase, markup);
   const [open, setOpen] = useState(false);
+  /* On a phone's card: the cost figures fold away under their Net Total. */
+  const [costOpen, setCostOpen] = useState(false);
   /* A bought-in piece whose master carries clips and packing has them: ticked once, when the item
      is picked, so its making cost shows whole — and untickable after, as any other line. */
   const tickedFor = useRef(null);
@@ -372,28 +374,17 @@ function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup
     ),
   };
 
-  return (
+  /* The product details the enquiry did not give — filled in where known; never a gate on the quote. */
+  const missingNote = missing && (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+      <span className="font-semibold text-steel-100">Not given on the enquiry: {sayList(item.missingAtOpen)}</span>
+      <input className="input h-8 min-h-0 w-56 py-1 text-xs" value={item.detailPacking} onChange={setFrom('detailPacking')} placeholder="Packing — 200 pcs per carton" aria-label={`Packing details on item ${n}`} />
+    </div>
+  );
+  /* What the row has no column for: earlier quotes, nudges, the floor, the supplier's side. */
+  const more = (
     <>
-      <tr data-row={index} className={trade ? 'bg-aqua-500/[0.03]' : undefined}>
-        {columns.map((column) => (
-          <td key={column.key} data-col={column.key} className={`${column.width} ${column.sticky ? 'sticky left-10 z-[1] bg-ink-900' : ''} ${column.key === 'row' ? 'sticky left-0 z-[1] bg-ink-900' : ''}`}>
-            {cells[column.key]}
-          </td>
-        ))}
-      </tr>
-      {(open || missing) && (
-        <tr>
-          <td colSpan={columns.length} className="bg-line/[0.02] px-3 py-2">
-            <div className="sticky left-3 flex max-w-[calc(100vw-6rem)] flex-col gap-2 lg:max-w-[1300px]">
-              {/* The product details the enquiry did not give — filled in where known; never a gate on the quote. */}
-              {missing && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-                  <span className="font-semibold text-steel-100">Not given on the enquiry: {sayList(item.missingAtOpen)}</span>
-                  <input className="input h-8 min-h-0 w-56 py-1 text-xs" value={item.detailPacking} onChange={setFrom('detailPacking')} placeholder="Packing — 200 pcs per carton" aria-label={`Packing details on item ${n}`} />
-                </div>
-              )}
-              {open && (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                   <div className="min-w-0 max-w-md flex-1">
                     {trade
                       ? <p className="rounded-lg border border-line/[0.1] px-3 py-1.5 text-steel-400">Trade hanger — costed at the supplier’s inward price, no material added.</p>
@@ -442,8 +433,7 @@ function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup
                     </button>
                   )}
                 </div>
-              )}
-              {open && seesCost && trade && (
+              {seesCost && trade && (
                 <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-aqua-500/25 bg-aqua-500/[0.05] p-1.5 pl-2 sm:grid-cols-3 xl:grid-cols-6" data-trade-price>
                   {/* The supplier's side: what they charge, what that leaves them, and the price built on it. */}
                   <EditTile label="Inward price" value={item.figures.inwardPrice} placeholder={reg('inwardPrice')} onChange={figure('inwardPrice')} strong />
@@ -463,11 +453,147 @@ function ItemRow({ index, item, onChange, onResolve, onRemove, removable, markup
                   </p>
                 </div>
               )}
+    </>
+  );
+
+  if (layout === 'card') {
+    /*
+     * A phone's card [below 1024 px]: the same cells as the sheet's row, stacked full width with
+     * their labels — the costing folded under its Net Total, the 10 / 15 / 20% prices always in
+     * reach, the rate, and More for what the row's strip carries.
+     */
+    const priced = seesCost ? COST_COLUMNS.filter((column) => !['net', 't10', 't15', 't20'].includes(column.key) && (column.key !== 'inward' || trade)) : [];
+    return (
+      <section className={`rounded-xl border border-line/[0.14] p-3 ${trade ? 'bg-aqua-500/[0.04]' : 'bg-line/[0.02]'}`} data-item-card aria-label={`Item ${n}`}>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-steel-50">Item {n}</p>
+          <button
+            type="button"
+            className="grid h-9 w-9 place-items-center rounded-lg text-lg text-steel-400 hover:bg-line/[0.08] hover:text-danger-400 disabled:opacity-30"
+            onClick={onRemove}
+            disabled={!removable}
+            aria-label={`Remove item ${n}`}
+            title={removable ? 'Remove this item' : sent ? 'A model comes off a sent quotation through a revision' : 'A quotation needs at least one item'}
+          >
+            ×
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <CardField label="Hanger model" wide>{cells.model}</CardField>
+          <CardField label="Trade / Manufacture">{cells.type}</CardField>
+          <CardField label="Material">{cells.material}</CardField>
+          <CardField label="Colour">{cells.colour}</CardField>
+          <CardField label="Printing">{cells.print}</CardField>
+          <CardField label="Hook">{cells.hook}</CardField>
+          <CardField label="Clips">{cells.clips}</CardField>
+        </div>
+        {seesCost && (
+          <div className="mt-3 rounded-lg border border-line/[0.14]">
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-sm"
+              onClick={() => setCostOpen(!costOpen)}
+              aria-expanded={costOpen}
+            >
+              <span className="font-semibold text-steel-100">Costing <span aria-hidden>{costOpen ? '▾' : '▸'}</span></span>
+              <span className="tabular-nums text-steel-300">Net Total <b className="text-steel-50">{cost.base ? rupees(cost.base) : '—'}</b></span>
+            </button>
+            {costOpen && (
+              <div className="grid grid-cols-2 gap-2 border-t border-line/[0.1] p-2 sm:grid-cols-3">
+                {priced.map((column) => <CardField key={column.key} label={column.label}>{cells[column.key]}</CardField>)}
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-2 border-t border-line/[0.1] p-2">
+              {tiers.map(([percent]) => <CardField key={percent} label={`${percent}%${percent === 10 ? ' floor' : ''}`}>{cells[`t${percent}`]}</CardField>)}
+            </div>
+          </div>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <CardField label="Quoted rate ₹" wide>{cells.price}</CardField>
+          <CardField label="Min. pcs">{cells.moq}</CardField>
+          <CardField label="Buyer's model no.">{cells.buyerModel}</CardField>
+        </div>
+        {missingNote && <div className="mt-2">{missingNote}</div>}
+        <button type="button" className="mt-2 min-h-9 text-sm font-semibold text-accent" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Less ▾' : 'More — earlier quotes, nudges, floor ▸'}
+        </button>
+        {open && <div className="mt-2 flex flex-col gap-2">{more}</div>}
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <tr data-row={index} className={trade ? 'bg-aqua-500/[0.03]' : undefined}>
+        {columns.map((column) => (
+          <td key={column.key} data-col={column.key} className={`${column.width} ${column.sticky ? 'sticky left-10 z-[1] bg-ink-900' : ''} ${column.key === 'row' ? 'sticky left-0 z-[1] bg-ink-900' : ''}`}>
+            {cells[column.key]}
+          </td>
+        ))}
+      </tr>
+      {(open || missing) && (
+        <tr>
+          <td colSpan={columns.length} className="bg-line/[0.02] px-3 py-2">
+            <div className="sticky left-3 flex max-w-[calc(100vw-6rem)] flex-col gap-2 lg:max-w-[1300px]">
+              {missingNote}
+              {open && more}
             </div>
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+/** A labelled box on a phone's card or field list: the sheet's cell, with its column name above it. */
+function CardField({ label, wide = false, children }) {
+  return (
+    <div className={`min-w-0 ${wide ? 'col-span-full' : ''}`}>
+      <span className="mb-1 block text-xs font-semibold text-aqua-400">{label}</span>
+      <div className="overflow-hidden rounded-lg border border-line/[0.16]" style={{ backgroundColor: 'var(--field-bg)' }}>{children}</div>
+    </div>
+  );
+}
+
+/** True from 1024 px up — where the spreadsheet fits; below it the form turns into cards. */
+export const SHEET_MIN_WIDTH = '(min-width: 1024px)';
+function useWide() {
+  const read = () => { try { return window.matchMedia(SHEET_MIN_WIDTH).matches; } catch { return true; } };
+  const [wide, setWide] = useState(read);
+  useEffect(() => {
+    let media;
+    try { media = window.matchMedia(SHEET_MIN_WIDTH); } catch { return undefined; }
+    const change = () => setWide(media.matches);
+    media.addEventListener?.('change', change);
+    return () => media.removeEventListener?.('change', change);
+  }, []);
+  return wide;
+}
+
+/**
+ * The head and foot of the form: label and value cells in a sheet's row when wide; on a phone,
+ * labelled boxes stacked one under the other (two side by side on a small tablet).
+ */
+function SheetFields({ wide, rows }) {
+  if (!wide) {
+    return (
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {rows.flat().filter(Boolean).map((field) => <CardField key={field.label} label={field.label} wide={field.full}>{field.node}</CardField>)}
+      </div>
+    );
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table className="xl-grid w-full border-collapse text-sm">
+        <tbody>
+          {rows.map((row, at) => (
+            <tr key={at}>
+              {row.filter(Boolean).map((field) => <HeadCell key={field.label} label={field.label} wide={field.wide}>{field.node}</HeadCell>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -566,6 +692,8 @@ function HeadCell({ label, children, wide = false }) {
 export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: givenEnquiry, customer: givenCustomer, quotation: given }) {
   const { canWrite } = useAuth();
   const seesCost = canWrite('pricing');
+  /* The spreadsheet from 1024 px up; cards and stacked fields below it, where the sheet does not fit. */
+  const wide = useWide();
   /* Costing or editing a saved quotation: every line in the one window, saved together. */
   const editing = Boolean(given);
   const [loaded, setLoaded] = useState(null);
@@ -682,7 +810,11 @@ export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: gi
   const addItem = () => {
     if (items.length >= MAX_ITEMS) return;
     setItems([...items, blankItem()]);
-    requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
+    requestAnimationFrame(() => {
+      if (wide) listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
+      /* On a phone the new card is the one before the Add item button. */
+      else listRef.current?.querySelector('[data-item-card]:last-of-type')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   };
 
   /* The cost build-up of an item from the registers already read, for saving it. */
@@ -779,62 +911,49 @@ export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: gi
 
   const columns = sheetColumns(seesCost);
   const setTermTo = (key) => (value) => setTerms((current) => ({ ...current, [key]: value }));
+  const freightField = {
+    label: 'Freight',
+    node: (
+      <select className="xl-cell" value={terms.freightTerms} onChange={setTerm('freightTerms')} disabled={sent} aria-label="Freight">
+        {FREIGHT.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    ),
+  };
 
   return (
-    <form onSubmit={submit} className="-mr-2 flex min-h-0 flex-1 flex-col overflow-y-auto pr-2 lg:mr-0 lg:overflow-hidden lg:pr-0">
-      {/* The head of the sheet — the document's facts, as label and value cells. */}
-      <div className="shrink-0 overflow-x-auto">
-        <table className="xl-grid w-full border-collapse text-sm">
-          <tbody>
-            <tr>
-              {editing ? (
-                <>
-                  <HeadCell label="Party" wide><input className="xl-cell text-steel-300" value={customerName} readOnly aria-label="Customer" /></HeadCell>
-                  <HeadCell label="Enquiry"><input className="xl-cell text-steel-300" value={loaded.enquiry?.number || '—'} readOnly aria-label="Enquiry" /></HeadCell>
-                </>
-              ) : (
-                <>
-                  <HeadCell label="Party" wide>
-                    <CustomerSelect value={customer} onChange={(next) => { setCustomer(next || ''); setEnquiry(''); setCustomerName(''); }} fallbackLabel={customerName || undefined} inputClassName="xl-cell" aria-label="Customer" />
-                  </HeadCell>
-                  <HeadCell label="Enquiry">
-                    <EnquirySelect value={enquiry || undefined} onChange={(next) => setEnquiry(next || '')} customer={customer || undefined} inputClassName="xl-cell" aria-label="Enquiry" />
-                  </HeadCell>
-                </>
-              )}
-              <HeadCell label="Quote No.">
-                <input className="xl-cell text-steel-300" value={editing ? `${loaded.number}${sent ? ' · sent' : ''}` : nextNumber ? `${nextNumber} (next)` : 'Given on save'} readOnly aria-label="Quotation number" title={editing ? undefined : "Given when saved — the next number in the year's sequence"} />
-              </HeadCell>
-              <HeadCell label="Date">
-                <input className="xl-cell text-steel-300" value={formatDate(editing ? loaded.createdAt : new Date())} readOnly aria-label="Date" />
-              </HeadCell>
-            </tr>
-            <tr>
-              <HeadCell label="Payment terms" wide>
-                <TermCell label="Payment terms" value={terms.paymentTerms} choices={PAYMENT_TERMS} onChange={setTermTo('paymentTerms')} disabled={sent} />
-              </HeadCell>
-              <HeadCell label="Delivery terms">
-                <TermCell label="Delivery terms" value={terms.deliveryTerms} choices={DELIVERY_TERMS} onChange={setTermTo('deliveryTerms')} disabled={sent} />
-              </HeadCell>
-              {seesCost ? (
-                <HeadCell label="Mark-up">
-                  <select className="xl-cell" value={markup} onChange={(event) => setMarkup(Number(event.target.value))} aria-label="Margin / Mark-up">
-                    {MARKUPS.map((value) => <option key={value} value={value}>{value}%{value === 10 ? ' (minimum)' : ''}</option>)}
-                  </select>
-                </HeadCell>
-              ) : (
-                <HeadCell label="Freight">
-                  <select className="xl-cell" value={terms.freightTerms} onChange={setTerm('freightTerms')} disabled={sent} aria-label="Freight">
-                    {FREIGHT.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                </HeadCell>
-              )}
-              <HeadCell label="Valid until">
-                <input type="date" className="xl-cell" min={editing && terms.validUntil === savedValidity ? undefined : inDays(0)} value={terms.validUntil} onChange={setTerm('validUntil')} disabled={sent} aria-label="Valid until" />
-              </HeadCell>
-            </tr>
-          </tbody>
-        </table>
+    <form onSubmit={submit} className={`-mr-2 flex min-h-0 flex-1 flex-col overflow-y-auto pr-2 lg:mr-0 lg:overflow-hidden lg:pr-0 ${wide ? '' : '[&_.xl-calc]:h-11 [&_.xl-calc]:text-base [&_.xl-cell]:h-11 [&_.xl-cell]:text-base'}`}>
+      {/* The head of the sheet — the document's facts, as label and value cells (stacked on a phone). */}
+      <div className="shrink-0">
+        <SheetFields
+          wide={wide}
+          rows={[
+            [
+              editing
+                ? { label: 'Party', wide: true, full: true, node: <input className="xl-cell text-steel-300" value={customerName} readOnly aria-label="Customer" /> }
+                : { label: 'Party', wide: true, full: true, node: <CustomerSelect value={customer} onChange={(next) => { setCustomer(next || ''); setEnquiry(''); setCustomerName(''); }} fallbackLabel={customerName || undefined} inputClassName="xl-cell" aria-label="Customer" /> },
+              editing
+                ? { label: 'Enquiry', node: <input className="xl-cell text-steel-300" value={loaded.enquiry?.number || '—'} readOnly aria-label="Enquiry" /> }
+                : { label: 'Enquiry', node: <EnquirySelect value={enquiry || undefined} onChange={(next) => setEnquiry(next || '')} customer={customer || undefined} inputClassName="xl-cell" aria-label="Enquiry" /> },
+              { label: 'Quote No.', node: <input className="xl-cell text-steel-300" value={editing ? `${loaded.number}${sent ? ' · sent' : ''}` : nextNumber ? `${nextNumber} (next)` : 'Given on save'} readOnly aria-label="Quotation number" title={editing ? undefined : "Given when saved — the next number in the year's sequence"} /> },
+              { label: 'Date', node: <input className="xl-cell text-steel-300" value={formatDate(editing ? loaded.createdAt : new Date())} readOnly aria-label="Date" /> },
+            ],
+            [
+              { label: 'Payment terms', wide: true, node: <TermCell label="Payment terms" value={terms.paymentTerms} choices={PAYMENT_TERMS} onChange={setTermTo('paymentTerms')} disabled={sent} /> },
+              { label: 'Delivery terms', node: <TermCell label="Delivery terms" value={terms.deliveryTerms} choices={DELIVERY_TERMS} onChange={setTermTo('deliveryTerms')} disabled={sent} /> },
+              seesCost
+                ? {
+                  label: 'Mark-up',
+                  node: (
+                    <select className="xl-cell" value={markup} onChange={(event) => setMarkup(Number(event.target.value))} aria-label="Margin / Mark-up">
+                      {MARKUPS.map((value) => <option key={value} value={value}>{value}%{value === 10 ? ' (minimum)' : ''}</option>)}
+                    </select>
+                  ),
+                }
+                : freightField,
+              { label: 'Valid until', node: <input type="date" className="xl-cell" min={editing && terms.validUntil === savedValidity ? undefined : inDays(0)} value={terms.validUntil} onChange={setTerm('validUntil')} disabled={sent} aria-label="Valid until" /> },
+            ],
+          ]}
+        />
       </div>
 
       {/* The models — one row each, the only part that scrolls. */}
@@ -849,82 +968,102 @@ export default function QuoteBuilder({ onClose, onSaved, onDetailed, enquiry: gi
         </p>
         <button type="button" className="btn-secondary h-9 px-3 text-sm" onClick={addItem} disabled={items.length >= MAX_ITEMS || sent} title={sent ? 'A model is added to a sent quotation through a revision' : undefined}>+ Add row</button>
       </div>
-      <div ref={listRef} className="mt-2 overflow-x-auto rounded-lg border border-line/[0.16] lg:min-h-0 lg:flex-1 lg:overflow-y-auto" data-quote-sheet>
-        <table className="xl-grid w-max min-w-full table-fixed border-collapse text-sm" onKeyDown={moveInSheet}>
-          <thead className="sticky top-0 z-[2] bg-ink-900">
-            <tr aria-hidden>
-              {columns.map((column, at) => (
-                <th key={column.key} className={`${column.width} bg-ink-900 ${column.key === 'row' ? 'sticky left-0 z-[3]' : ''} ${column.sticky ? 'sticky left-10 z-[3]' : ''}`}>
-                  {/* Solid under the tint, so a frozen column hides what scrolls beneath it. */}
-                  <div className="flex h-6 items-center justify-center bg-line/[0.08] text-xs font-normal text-steel-500">{at === 0 ? '' : columnLetter(at - 1)}</div>
-                </th>
-              ))}
-            </tr>
-            <tr>
-              {columns.map((column) => (
-                <th key={column.key} scope="col" className={`${column.width} bg-ink-900 ${column.key === 'row' ? 'sticky left-0 z-[3]' : ''} ${column.sticky ? 'sticky left-10 z-[3]' : ''}`}>
-                  <div className="flex min-h-9 items-center justify-center bg-flame-500/[0.09] px-1.5 py-1 text-center text-xs font-bold leading-tight text-steel-100">{column.label}</div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item, index) => (
-              <ItemRow
-                key={item.key}
-                index={index}
-                item={item}
-                onChange={updateItem(index)}
-                onResolve={resolveItem(index)}
-                onRemove={() => removeItem(index)}
-                removable={items.length > 1 && !sent}
-                markup={markup}
-                seesCost={seesCost}
-                registers={registers}
-                parts={parts}
-                editing={editing}
-                sent={sent}
-                onDetailed={onDetailed}
-                columns={columns}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* The rest of the terms and Save — fixed at the bottom. */}
-      <div className="mt-3 shrink-0">
-        <div className="overflow-x-auto">
-          <table className="xl-grid w-full border-collapse text-sm">
-            <tbody>
-              <tr>
-                {seesCost && (
-                  <HeadCell label="Freight">
-                    <select className="xl-cell" value={terms.freightTerms} onChange={setTerm('freightTerms')} disabled={sent} aria-label="Freight">
-                      {FREIGHT.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </select>
-                  </HeadCell>
-                )}
-                <HeadCell label="GST %">
-                  <div className="flex items-center">
-                    <input type="number" min="0" max="100" className="xl-cell xl-num" value={terms.isExport ? '' : terms.gstPercent} onChange={setTerm('gstPercent')} disabled={terms.isExport || sent} aria-label="GST %" />
-                    <label className="flex shrink-0 items-center gap-1 px-2 text-xs text-steel-300">
-                      <input type="checkbox" checked={terms.isExport} onChange={setTerm('isExport')} disabled={sent} /> Export
-                    </label>
-                  </div>
-                </HeadCell>
-                <HeadCell label="Packing">
-                  <input className="xl-cell" value={terms.packing} onChange={setTerm('packing')} disabled={sent} placeholder="200 pcs per carton" aria-label="Packing" />
-                </HeadCell>
-                <HeadCell label="Remarks" wide>
-                  <input className="xl-cell" value={terms.remarks} onChange={setTerm('remarks')} disabled={sent} placeholder="Quotation remarks (optional)" aria-label="Remarks" />
-                </HeadCell>
+      {wide ? (
+        <div ref={listRef} className="mt-2 overflow-x-auto rounded-lg border border-line/[0.16] lg:min-h-0 lg:flex-1 lg:overflow-y-auto" data-quote-sheet>
+          <table className="xl-grid w-max min-w-full table-fixed border-collapse text-sm" onKeyDown={moveInSheet}>
+            <thead className="sticky top-0 z-[2] bg-ink-900">
+              <tr aria-hidden>
+                {columns.map((column, at) => (
+                  <th key={column.key} className={`${column.width} bg-ink-900 ${column.key === 'row' ? 'sticky left-0 z-[3]' : ''} ${column.sticky ? 'sticky left-10 z-[3]' : ''}`}>
+                    {/* Solid under the tint, so a frozen column hides what scrolls beneath it. */}
+                    <div className="flex h-6 items-center justify-center bg-line/[0.08] text-xs font-normal text-steel-500">{at === 0 ? '' : columnLetter(at - 1)}</div>
+                  </th>
+                ))}
               </tr>
+              <tr>
+                {columns.map((column) => (
+                  <th key={column.key} scope="col" className={`${column.width} bg-ink-900 ${column.key === 'row' ? 'sticky left-0 z-[3]' : ''} ${column.sticky ? 'sticky left-10 z-[3]' : ''}`}>
+                    <div className="flex min-h-9 items-center justify-center bg-flame-500/[0.09] px-1.5 py-1 text-center text-xs font-bold leading-tight text-steel-100">{column.label}</div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, index) => (
+                <ItemRow
+                  key={item.key}
+                  index={index}
+                  item={item}
+                  onChange={updateItem(index)}
+                  onResolve={resolveItem(index)}
+                  onRemove={() => removeItem(index)}
+                  removable={items.length > 1 && !sent}
+                  markup={markup}
+                  seesCost={seesCost}
+                  registers={registers}
+                  parts={parts}
+                  editing={editing}
+                  sent={sent}
+                  onDetailed={onDetailed}
+                  columns={columns}
+                />
+              ))}
             </tbody>
           </table>
         </div>
-        {error && <div className="mt-2"><Notice tone="danger">{error}</Notice></div>}
-        <div className="mt-3 flex items-center justify-end gap-2">
+      ) : (
+        /* A phone or small tablet: one card per item — the same cells, stacked full width. */
+        <div ref={listRef} className="mt-2 space-y-3" data-quote-cards>
+          {items.map((item, index) => (
+            <ItemRow
+              key={item.key}
+              layout="card"
+              index={index}
+              item={item}
+              onChange={updateItem(index)}
+              onResolve={resolveItem(index)}
+              onRemove={() => removeItem(index)}
+              removable={items.length > 1 && !sent}
+              markup={markup}
+              seesCost={seesCost}
+              registers={registers}
+              parts={parts}
+              editing={editing}
+              sent={sent}
+              onDetailed={onDetailed}
+              columns={columns}
+            />
+          ))}
+          <button type="button" className="btn-secondary w-full" onClick={addItem} disabled={items.length >= MAX_ITEMS || sent}>+ Add item</button>
+        </div>
+      )}
+
+      {/* The rest of the terms, and Save — fixed at the bottom; on a phone, pinned to the screen's foot. */}
+      <div className={wide ? 'mt-3 shrink-0' : 'mt-4'}>
+        <SheetFields
+          wide={wide}
+          rows={[[
+            seesCost ? freightField : null,
+            {
+              label: 'GST %',
+              node: (
+                <div className="flex items-center">
+                  <input type="number" min="0" max="100" className="xl-cell xl-num" value={terms.isExport ? '' : terms.gstPercent} onChange={setTerm('gstPercent')} disabled={terms.isExport || sent} aria-label="GST %" />
+                  <label className="flex shrink-0 items-center gap-1 px-2 text-xs text-steel-300">
+                    <input type="checkbox" checked={terms.isExport} onChange={setTerm('isExport')} disabled={sent} /> Export
+                  </label>
+                </div>
+              ),
+            },
+            { label: 'Packing', node: <input className="xl-cell" value={terms.packing} onChange={setTerm('packing')} disabled={sent} placeholder="200 pcs per carton" aria-label="Packing" /> },
+            { label: 'Remarks', wide: true, full: true, node: <input className="xl-cell" value={terms.remarks} onChange={setTerm('remarks')} disabled={sent} placeholder="Quotation remarks (optional)" aria-label="Remarks" /> },
+          ]]}
+        />
+      </div>
+      <div className={wide ? 'mt-3 shrink-0' : 'sticky bottom-0 z-10 -mx-1 mt-3 border-t border-line/[0.1] bg-ink-850 px-1 pb-1 pt-2'} data-save-bar>
+        {error && <div className="mb-2"><Notice tone="danger">{error}</Notice></div>}
+        <div className="flex items-center justify-end gap-2">
+          {!wide && <span className="mr-auto text-xs text-steel-400">{items.length} {items.length === 1 ? 'item' : 'items'}</span>}
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : editing ? (seesCost ? 'Save costing' : 'Save quotation') : 'Create quotation'}</button>
         </div>
